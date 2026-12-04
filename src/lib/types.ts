@@ -9,6 +9,7 @@ export type Category =
   | "dev"
   | "communication"
   | "media"
+  | "creative"
   | "utilities"
   | "gaming"
   | "productivity"

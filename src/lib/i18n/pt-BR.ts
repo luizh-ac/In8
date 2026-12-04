@@ -8,6 +8,7 @@ export const ptBR: Strings = {
     dev: "Desenvolvimento",
     communication: "Comunicação",
     media: "Mídia",
+    creative: "Criação",
     utilities: "Utilitários",
     gaming: "Jogos",
     productivity: "Produtividade",

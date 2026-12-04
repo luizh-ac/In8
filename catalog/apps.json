@@ -16,6 +16,13 @@
       "packages": { "winget": "Brave.Brave", "flatpak": "com.brave.Browser" }
     },
     {
+      "id": "firefox",
+      "name": "Mozilla Firefox",
+      "description": "Open-source web browser by Mozilla",
+      "category": "browsers",
+      "packages": { "winget": "Mozilla.Firefox", "flatpak": "org.mozilla.firefox" }
+    },
+    {
       "id": "vscode",
       "name": "Visual Studio Code",
       "description": "Code editor",
@@ -59,6 +66,51 @@
       "preferLinux": "native"
     },
     {
+      "id": "java-8",
+      "name": "Java 8 (JDK)",
+      "description": "Eclipse Temurin on Windows, OpenJDK on Linux (LTS)",
+      "category": "dev",
+      "packages": { "winget": "EclipseAdoptium.Temurin.8.JDK", "apt": "openjdk-8-jdk", "pacman": "jdk8-openjdk" },
+      "targets": ["host", "wsl"],
+      "preferLinux": "native"
+    },
+    {
+      "id": "java-11",
+      "name": "Java 11 (JDK)",
+      "description": "Eclipse Temurin on Windows, OpenJDK on Linux (LTS)",
+      "category": "dev",
+      "packages": { "winget": "EclipseAdoptium.Temurin.11.JDK", "apt": "openjdk-11-jdk", "pacman": "jdk11-openjdk" },
+      "targets": ["host", "wsl"],
+      "preferLinux": "native"
+    },
+    {
+      "id": "java-17",
+      "name": "Java 17 (JDK)",
+      "description": "Eclipse Temurin on Windows, OpenJDK on Linux (LTS)",
+      "category": "dev",
+      "packages": { "winget": "EclipseAdoptium.Temurin.17.JDK", "apt": "openjdk-17-jdk", "pacman": "jdk17-openjdk" },
+      "targets": ["host", "wsl"],
+      "preferLinux": "native"
+    },
+    {
+      "id": "java-21",
+      "name": "Java 21 (JDK)",
+      "description": "Eclipse Temurin on Windows, OpenJDK on Linux (LTS)",
+      "category": "dev",
+      "packages": { "winget": "EclipseAdoptium.Temurin.21.JDK", "apt": "openjdk-21-jdk", "pacman": "jdk21-openjdk" },
+      "targets": ["host", "wsl"],
+      "preferLinux": "native"
+    },
+    {
+      "id": "java-25",
+      "name": "Java 25 (JDK)",
+      "description": "Eclipse Temurin on Windows, OpenJDK on Linux (LTS)",
+      "category": "dev",
+      "packages": { "winget": "EclipseAdoptium.Temurin.25.JDK", "apt": "openjdk-25-jdk", "dnf": "java-25-openjdk-devel", "pacman": "jdk25-openjdk" },
+      "targets": ["host", "wsl"],
+      "preferLinux": "native"
+    },
+    {
       "id": "discord",
       "name": "Discord",
       "description": "Voice and text chat",
@@ -85,6 +137,27 @@
       "description": "Work chat and meetings",
       "category": "communication",
       "packages": { "winget": "Microsoft.Teams" }
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "description": "Messaging",
+      "category": "communication",
+      "packages": { "winget": "Telegram.TelegramDesktop", "flatpak": "org.telegram.desktop" }
+    },
+    {
+      "id": "zoom",
+      "name": "Zoom",
+      "description": "Video meetings",
+      "category": "communication",
+      "packages": { "winget": "Zoom.Zoom", "flatpak": "us.zoom.Zoom" }
+    },
+    {
+      "id": "thunderbird",
+      "name": "Thunderbird",
+      "description": "Email client by Mozilla",
+      "category": "communication",
+      "packages": { "winget": "Mozilla.Thunderbird", "flatpak": "org.mozilla.Thunderbird" }
     },
     {
       "id": "spotify",
@@ -122,6 +195,62 @@
       "packages": { "winget": { "id": "9P6RC76MSMMJ", "source": "msstore" } }
     },
     {
+      "id": "vlc",
+      "name": "VLC",
+      "description": "Plays almost any video or audio file",
+      "category": "media",
+      "packages": { "winget": "VideoLAN.VLC", "flatpak": "org.videolan.VLC" }
+    },
+    {
+      "id": "obs-studio",
+      "name": "OBS Studio",
+      "description": "Screen recording and live streaming",
+      "category": "media",
+      "packages": { "winget": "OBSProject.OBSStudio", "flatpak": "com.obsproject.Studio" }
+    },
+    {
+      "id": "audacity",
+      "name": "Audacity",
+      "description": "Audio recording and editing",
+      "category": "media",
+      "packages": { "winget": "Audacity.Audacity", "flatpak": "org.audacityteam.Audacity" }
+    },
+    {
+      "id": "handbrake",
+      "name": "HandBrake",
+      "description": "Video converter",
+      "category": "media",
+      "packages": { "winget": "HandBrake.HandBrake", "flatpak": "fr.handbrake.ghb" }
+    },
+    {
+      "id": "gimp",
+      "name": "GIMP",
+      "description": "Image editor",
+      "category": "creative",
+      "packages": { "winget": "GIMP.GIMP.3", "flatpak": "org.gimp.GIMP" }
+    },
+    {
+      "id": "krita",
+      "name": "Krita",
+      "description": "Digital painting",
+      "category": "creative",
+      "packages": { "winget": "KDE.Krita", "flatpak": "org.kde.krita" }
+    },
+    {
+      "id": "blender",
+      "name": "Blender",
+      "description": "3D modeling, animation and rendering",
+      "category": "creative",
+      "packages": { "winget": "BlenderFoundation.Blender", "flatpak": "org.blender.Blender" }
+    },
+    {
+      "id": "paint-net",
+      "name": "Paint.NET",
+      "description": "Simple image editor",
+      "category": "creative",
+      "packages": { "winget": "dotPDN.PaintDotNet" }
+    },
+    {
       "id": "7zip",
       "name": "7-Zip",
       "description": "File archiver",
@@ -136,6 +265,41 @@
       "description": "BitTorrent client",
       "category": "utilities",
       "packages": { "winget": "qBittorrent.qBittorrent", "flatpak": "org.qbittorrent.qBittorrent", "apt": "qbittorrent", "dnf": "qbittorrent", "pacman": "qbittorrent" }
+    },
+    {
+      "id": "winrar",
+      "name": "WinRAR",
+      "description": "File archiver for RAR and ZIP",
+      "category": "utilities",
+      "packages": { "winget": "RARLab.WinRAR" }
+    },
+    {
+      "id": "powertoys",
+      "name": "PowerToys",
+      "description": "Windows power-user tools by Microsoft",
+      "category": "utilities",
+      "packages": { "winget": "Microsoft.PowerToys" }
+    },
+    {
+      "id": "everything",
+      "name": "Everything",
+      "description": "Instant file search",
+      "category": "utilities",
+      "packages": { "winget": "voidtools.Everything" }
+    },
+    {
+      "id": "sharex",
+      "name": "ShareX",
+      "description": "Screenshots and screen recording",
+      "category": "utilities",
+      "packages": { "winget": "ShareX.ShareX" }
+    },
+    {
+      "id": "notepad-plus-plus",
+      "name": "Notepad++",
+      "description": "Text and code editor",
+      "category": "utilities",
+      "packages": { "winget": "Notepad++.Notepad++" }
     },
     {
       "id": "steam",
@@ -206,6 +370,20 @@
       "description": "Markdown notes",
       "category": "productivity",
       "packages": { "winget": "Obsidian.Obsidian", "flatpak": "md.obsidian.Obsidian" }
+    },
+    {
+      "id": "libreoffice",
+      "name": "LibreOffice",
+      "description": "Office suite: documents, spreadsheets, slides",
+      "category": "productivity",
+      "packages": { "winget": "TheDocumentFoundation.LibreOffice", "flatpak": "org.libreoffice.LibreOffice" }
+    },
+    {
+      "id": "google-drive",
+      "name": "Google Drive",
+      "description": "Cloud storage and file sync",
+      "category": "productivity",
+      "packages": { "winget": "Google.GoogleDrive" }
     },
     {
       "id": "artcraft-launcher",

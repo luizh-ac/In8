@@ -9,6 +9,7 @@ export const en = {
     dev: "Development",
     communication: "Communication",
     media: "Media",
+    creative: "Creative",
     utilities: "Utilities",
     gaming: "Gaming",
     productivity: "Productivity",

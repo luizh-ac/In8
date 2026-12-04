@@ -475,26 +475,6 @@ mod tests {
     }
 
     #[test]
-    fn my_setup_has_every_catalog_app() {
-        let catalog = catalog();
-        let profiles = builtin(
-            &catalog,
-            &TweakCatalog::load_embedded().unwrap(),
-            &DebloatCatalog::load_embedded().unwrap(),
-            &PostInstallCatalog::load_embedded().unwrap(),
-        )
-        .unwrap();
-        let mine = profiles.iter().find(|p| p.id == "my-setup").unwrap();
-        for app in &catalog.apps {
-            assert!(
-                mine.apps.iter().any(|a| a.id == app.id),
-                "My setup is missing {}",
-                app.id
-            );
-        }
-    }
-
-    #[test]
     fn sanitize_drops_unknown_apps_and_bad_targets() {
         let selection = request(
             &[

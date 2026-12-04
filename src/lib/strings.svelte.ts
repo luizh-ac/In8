@@ -42,6 +42,7 @@ export const categoryOrder: Category[] = [
   "dev",
   "communication",
   "media",
+  "creative",
   "utilities",
   "gaming",
   "productivity",

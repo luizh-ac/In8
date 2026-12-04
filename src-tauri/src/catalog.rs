@@ -11,6 +11,7 @@ pub const CATEGORIES: &[&str] = &[
     "dev",
     "communication",
     "media",
+    "creative",
     "utilities",
     "gaming",
     "productivity",
