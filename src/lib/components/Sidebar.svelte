@@ -43,5 +43,23 @@
       </button>
     {/each}
   </nav>
-  <p class="mt-auto px-2 text-xs text-zinc-500">{platformLine}</p>
+  <div class="mt-auto px-2">
+    <p class="text-xs text-zinc-500">{platformLine}</p>
+    {#if store.update}
+      <div class="mt-3 rounded-md border border-indigo-200 bg-indigo-50 p-2.5 text-xs text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
+        <p>{text.update.available(store.update.version)}</p>
+        {#if store.updateError}
+          <p class="mt-1 text-red-600 dark:text-red-400">{store.updateError}</p>
+        {/if}
+        <button
+          type="button"
+          disabled={store.installingUpdate || store.running}
+          onclick={() => store.installUpdate()}
+          class="mt-2 w-full rounded-md bg-indigo-600 px-2 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+        >
+          {store.installingUpdate ? text.update.installing : text.update.install}
+        </button>
+      </div>
+    {/if}
+  </div>
 </aside>
