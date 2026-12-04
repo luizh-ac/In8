@@ -1,10 +1,94 @@
 @import "tailwindcss";
 
-/* Dark mode follows the `dark` class on <html>, set from Settings (System, Light or Dark). */
+/* Dark mode follows the `dark` class on <html>, set from Settings (the store's applyTheme). */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   color-scheme: light dark;
+}
+
+/*
+ * Extra themes. The UI is written with Tailwind's zinc (surfaces and text) and indigo (accent);
+ * each theme repaints those two scales, so components never need to know which theme is on.
+ * Midnight and Graphite also get the `dark` class; Lavender is a light theme.
+ */
+:root[data-theme="midnight"] {
+  --color-zinc-50: oklch(97.5% 0.006 280);
+  --color-zinc-100: oklch(94% 0.012 280);
+  --color-zinc-200: oklch(88% 0.02 280);
+  --color-zinc-300: oklch(80% 0.03 280);
+  --color-zinc-400: oklch(68% 0.04 280);
+  --color-zinc-500: oklch(56% 0.045 280);
+  --color-zinc-600: oklch(45% 0.045 280);
+  --color-zinc-700: oklch(36% 0.042 280);
+  --color-zinc-800: oklch(27% 0.036 280);
+  --color-zinc-900: oklch(21% 0.032 280);
+  --color-zinc-950: oklch(16% 0.028 280);
+
+  --color-indigo-50: oklch(96% 0.016 285);
+  --color-indigo-100: oklch(93% 0.03 285);
+  --color-indigo-200: oklch(87% 0.055 285);
+  --color-indigo-300: oklch(80% 0.09 285);
+  --color-indigo-400: oklch(72% 0.13 285);
+  --color-indigo-500: oklch(63% 0.16 285);
+  --color-indigo-600: oklch(55% 0.17 285);
+  --color-indigo-700: oklch(48% 0.16 285);
+  --color-indigo-800: oklch(41% 0.13 285);
+  --color-indigo-900: oklch(35% 0.1 285);
+  --color-indigo-950: oklch(26% 0.07 285);
+}
+
+:root[data-theme="graphite"] {
+  --color-zinc-50: oklch(98.5% 0 0);
+  --color-zinc-100: oklch(97% 0 0);
+  --color-zinc-200: oklch(92.2% 0 0);
+  --color-zinc-300: oklch(87% 0 0);
+  --color-zinc-400: oklch(70.8% 0 0);
+  --color-zinc-500: oklch(55.6% 0 0);
+  --color-zinc-600: oklch(43.9% 0 0);
+  --color-zinc-700: oklch(37.1% 0 0);
+  --color-zinc-800: oklch(26.9% 0 0);
+  --color-zinc-900: oklch(20.5% 0 0);
+  --color-zinc-950: oklch(14.5% 0 0);
+
+  /* The accent is a plain gray: buttons stay dark enough for white text. */
+  --color-indigo-50: oklch(97% 0.002 250);
+  --color-indigo-100: oklch(93% 0.003 250);
+  --color-indigo-200: oklch(88% 0.004 250);
+  --color-indigo-300: oklch(83% 0.005 250);
+  --color-indigo-400: oklch(76% 0.006 250);
+  --color-indigo-500: oklch(62% 0.008 250);
+  --color-indigo-600: oklch(52% 0.008 250);
+  --color-indigo-700: oklch(45% 0.008 250);
+  --color-indigo-800: oklch(38% 0.006 250);
+  --color-indigo-900: oklch(31% 0.005 250);
+  --color-indigo-950: oklch(24% 0.004 250);
+}
+
+:root[data-theme="lavender"] {
+  --color-zinc-50: oklch(97.8% 0.008 300);
+  --color-zinc-100: oklch(95.5% 0.012 300);
+  --color-zinc-200: oklch(91% 0.018 300);
+  --color-zinc-300: oklch(86% 0.024 300);
+  --color-zinc-400: oklch(70% 0.03 300);
+  --color-zinc-500: oklch(55% 0.035 300);
+  --color-zinc-600: oklch(44% 0.035 300);
+  --color-zinc-700: oklch(37% 0.03 300);
+  --color-zinc-800: oklch(28% 0.025 300);
+  --color-zinc-900: oklch(21% 0.02 300);
+  --color-zinc-950: oklch(15% 0.015 300);
+
+  --color-indigo-50: oklch(96.8% 0.018 300);
+  --color-indigo-100: oklch(94% 0.032 300);
+  --color-indigo-200: oklch(89% 0.06 300);
+  --color-indigo-300: oklch(81% 0.11 300);
+  --color-indigo-400: oklch(70% 0.18 300);
+  --color-indigo-500: oklch(60% 0.23 300);
+  --color-indigo-600: oklch(52% 0.24 300);
+  --color-indigo-700: oklch(46% 0.22 300);
+  --color-indigo-800: oklch(40% 0.19 300);
+  --color-indigo-900: oklch(35% 0.15 300);
+  --color-indigo-950: oklch(27% 0.11 300);
 }
 
 html,

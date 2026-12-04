@@ -45,6 +45,12 @@ pub enum Theme {
     System,
     Light,
     Dark,
+    /// Dark blue-gray with a blurple accent.
+    Midnight,
+    /// Dark, almost no color.
+    Graphite,
+    /// Light with a purple accent.
+    Lavender,
 }
 
 /// UI language; `system` follows the operating system's language.

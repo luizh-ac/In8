@@ -4,7 +4,23 @@
   import type { Settings, Theme } from "../types";
 
   const t = $derived(text.settings);
-  const themes: Theme[] = ["system", "light", "dark"];
+  /** Fixed colors for each theme's preview, so every card shows its own theme whatever is on. */
+  interface Preview {
+    frame: string;
+    surface: string;
+    accent: string;
+    line: string;
+  }
+  const light: Preview = { frame: "#e4e4e7", surface: "#ffffff", accent: "#4f46e5", line: "#c7d2fe" };
+  const dark: Preview = { frame: "#09090b", surface: "#27272a", accent: "#6366f1", line: "#3f3f46" };
+  const themes: { id: Theme; preview: Preview; split?: Preview }[] = [
+    { id: "system", preview: light, split: dark },
+    { id: "light", preview: light },
+    { id: "dark", preview: dark },
+    { id: "midnight", preview: { frame: "#100e1c", surface: "#25223a", accent: "#8f84ea", line: "#3d3858" } },
+    { id: "graphite", preview: { frame: "#0a0a0a", surface: "#262626", accent: "#a3a3a3", line: "#404040" } },
+    { id: "lavender", preview: { frame: "#ebe6f3", surface: "#ffffff", accent: "#8b3fd9", line: "#e2d3f7" } },
+  ];
 
   let error = $state<string | null>(null);
   let restarting = $state(false);
@@ -105,20 +121,33 @@
     </select>
   </label>
 
-  <div class="flex items-center gap-4 px-4 py-4">
+  <div class="px-4 py-4">
     <span class="text-sm font-medium">{t.theme}</span>
-    <div class="ml-auto flex rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700" role="radiogroup" aria-label={t.theme}>
-      {#each themes as theme (theme)}
+    <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t.theme}>
+      {#each themes as theme (theme.id)}
+        {@const selected = store.settings.theme === theme.id}
         <button
           type="button"
           role="radio"
-          aria-checked={store.settings.theme === theme}
-          onclick={() => update({ theme })}
-          class="rounded px-3 py-1 text-sm {store.settings.theme === theme
-            ? 'bg-zinc-200 font-medium dark:bg-zinc-700'
-            : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}"
+          aria-checked={selected}
+          onclick={() => update({ theme: theme.id })}
+          class="rounded-lg border p-2 text-left transition-colors {selected
+            ? 'border-indigo-500 ring-1 ring-indigo-500'
+            : 'border-zinc-200 hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600'}"
         >
-          {t.themes[theme]}
+          <span class="flex h-16 overflow-hidden rounded-md">
+            {#each theme.split ? [theme.preview, theme.split] : [theme.preview] as p, i (i)}
+              <span class="flex flex-1 flex-col gap-1.5 p-2" style:background={p.frame}>
+                <span class="h-1.5 w-6 rounded-full" style:background={p.accent}></span>
+                <span class="flex flex-1 items-center gap-1.5 rounded px-1.5" style:background={p.surface}>
+                  <span class="size-2 shrink-0 rounded-full" style:background={p.accent}></span>
+                  <span class="h-1 flex-1 rounded-full" style:background={p.line}></span>
+                </span>
+              </span>
+            {/each}
+          </span>
+          <span class="mt-2 block text-sm font-medium">{t.themes[theme.id]}</span>
+          <span class="block text-xs text-zinc-500">{t.themeHints[theme.id]}</span>
         </button>
       {/each}
     </div>

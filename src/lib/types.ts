@@ -229,7 +229,7 @@ export interface DebloatInfo extends DebloatItem {
 }
 
 // settings.rs
-export type Theme = "system" | "light" | "dark";
+export type Theme = "system" | "light" | "dark" | "midnight" | "graphite" | "lavender";
 export type LanguageSetting = "system" | "en" | "pt-BR";
 
 export interface Settings {
