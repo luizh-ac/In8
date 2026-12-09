@@ -103,9 +103,22 @@ pub fn inside(distro: &str, root: bool, cmd: Cmd) -> Cmd {
         input,
         ..
     } = cmd;
-    let mut wrapped = wrapped.arg("--exec").arg(program).args(args);
+    let mut wrapped = wrapped.args(exec_args(program, args));
     wrapped.input = input;
     wrapped
+}
+
+/// `--exec` followed by the command. `wsl.exe --exec` looks a bare program name up without `/usr/sbin`
+/// (even for root, and whatever the distro's PATH says), so `usermod` isn't found. `env` is in
+/// `/usr/bin` and looks the program up in the distro's own PATH. Still no shell involved.
+fn exec_args(program: String, args: Vec<String>) -> Vec<String> {
+    let mut all = vec!["--exec".to_string()];
+    if program != "env" && !program.contains('/') {
+        all.push("env".to_string());
+    }
+    all.push(program);
+    all.extend(args);
+    all
 }
 
 /// Runs `cmd` in the distro as its default (Linux) user, starting in their home folder.
@@ -117,9 +130,8 @@ pub fn in_home(distro: &str, cmd: Cmd) -> Cmd {
         ..
     } = cmd;
     let mut wrapped = wsl()
-        .args(["-d", distro, "--cd", "~", "--exec"])
-        .arg(program)
-        .args(args);
+        .args(["-d", distro, "--cd", "~"])
+        .args(exec_args(program, args));
     wrapped.input = input;
     wrapped
 }
@@ -423,12 +435,32 @@ mod tests {
                 "-u",
                 "root",
                 "--exec",
+                "env",
                 "tee",
                 "/etc/wsl.conf"
             ]
         );
         assert_eq!(cmd.input.as_deref(), Some("[boot]\n"));
         assert!(cmd.env.contains(&("WSL_UTF8".into(), "1".into())));
+    }
+
+    #[test]
+    fn programs_are_found_through_env() {
+        let args = |cmd: Cmd| inside("Ubuntu", true, cmd).args[4..].to_vec();
+        // `usermod` is in /usr/sbin, which `wsl.exe --exec` doesn't search.
+        assert_eq!(
+            args(Cmd::new("usermod").args(["-aG", "docker", "ana"])),
+            ["--exec", "env", "usermod", "-aG", "docker", "ana"]
+        );
+        // Already `env`, or a full path: nothing to look up.
+        assert_eq!(
+            args(Cmd::new("env").args(["A=1", "apt-get"])),
+            ["--exec", "env", "A=1", "apt-get"]
+        );
+        assert_eq!(
+            args(Cmd::new("/usr/sbin/usermod")),
+            ["--exec", "/usr/sbin/usermod"]
+        );
     }
 
     #[test]
