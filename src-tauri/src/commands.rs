@@ -235,26 +235,14 @@ pub async fn start_run(
             debloat: &debloat_catalog,
             state: &tweak_state,
         };
-        // Debloat first, then apps and WSL, then post-install, then tweaks.
-        let (mut tasks, tweak_tasks) = runner::plan_system(&context, &platform, &request)?;
-        tasks.extend(runner::plan(
+        let tasks = runner::plan_run(
             &catalog,
-            &platform,
-            distro.as_ref(),
-            &request,
-        )?);
-        let apt_update_planned = tasks.iter().any(|task| task.id == "wsl-apt-update");
-        tasks.extend(postinstall::plan(
+            &context,
             &post_catalog,
             &platform,
             distro.as_ref(),
-            &request.postinstall,
-            apt_update_planned,
-        )?);
-        tasks.extend(tweak_tasks);
-        // Steps asked for twice (e.g. the VS Code WSL extension) run once, where they first appear.
-        let mut seen = HashSet::new();
-        tasks.retain(|task| seen.insert(task.id.clone()));
+            &request,
+        )?;
         Ok(runner::run(&tasks, dry_run, |event| {
             let _ = on_event.send(event);
         }))

@@ -127,6 +127,17 @@
           <span class="font-medium">{text.run.setupFlatpak}</span>
         </li>
       {/if}
+      {#each store.selectedTweaks as tweak (tweak.id)}
+        <li class="flex items-center gap-3 px-4 py-2 text-sm">
+          <span class="font-medium">
+            {store.tweakChoices.get(tweak.id) === "revert" ? text.run.revertLabel(tweak.name) : tweak.name}
+          </span>
+          {#if tweak.requiresAdmin}
+            <span class="text-xs text-amber-600 dark:text-amber-400">{text.tweaks.admin}</span>
+          {/if}
+          <span class="ml-auto text-xs text-zinc-400">{text.run.groups.tweaks}</span>
+        </li>
+      {/each}
       {#each store.selectedDebloat as item (item.id)}
         <li class="flex items-center gap-3 px-4 py-2 text-sm">
           <span class="font-medium">{text.run.groups.debloat}: {item.name}</span>
@@ -157,17 +168,6 @@
         <li class="flex items-center gap-3 px-4 py-2 text-sm">
           <span class="font-medium">{item.label}</span>
           <span class="ml-auto text-xs text-zinc-400">{text.run.groups.postinstall}</span>
-        </li>
-      {/each}
-      {#each store.selectedTweaks as tweak (tweak.id)}
-        <li class="flex items-center gap-3 px-4 py-2 text-sm">
-          <span class="font-medium">
-            {store.tweakChoices.get(tweak.id) === "revert" ? text.run.revertLabel(tweak.name) : tweak.name}
-          </span>
-          {#if tweak.requiresAdmin}
-            <span class="text-xs text-amber-600 dark:text-amber-400">{text.tweaks.admin}</span>
-          {/if}
-          <span class="ml-auto text-xs text-zinc-400">{text.run.groups.tweaks}</span>
         </li>
       {/each}
     </ul>

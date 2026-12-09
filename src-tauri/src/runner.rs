@@ -14,6 +14,7 @@ use crate::error::{Error, Result};
 use crate::exec::{self, Cmd};
 use crate::platform::{Os, PlatformInfo};
 use crate::pm::{self, InstallAction, InstallOutcome, PmId, apt, github};
+use crate::postinstall::{self, PostInstallCatalog};
 use crate::resolve::{Resolution, resolve, resolve_wsl};
 use crate::root::RootSession;
 use crate::tweaks::{self, TweakCatalog, TweakJob, TweakState};
@@ -251,6 +252,35 @@ fn plan_flatpak_setup(platform: &PlatformInfo, wanted: bool) -> Result<Vec<Task>
     Ok(tasks)
 }
 
+/// The whole run, quickest first: tweaks, debloat, host installs, WSL, then post-install.
+/// Repairing winget goes before everything, since debloat can use winget too.
+/// Reads the distro's `/etc/wsl.conf` when systemd is requested, so run it off the main thread.
+pub fn plan_run(
+    catalog: &Catalog,
+    system: &SystemContext,
+    post: &PostInstallCatalog,
+    platform: &PlatformInfo,
+    distro: Option<&DistroDetails>,
+    request: &RunRequest,
+) -> Result<Vec<Task>> {
+    let (removals, mut tasks) = plan_system(system, platform, request)?;
+    tasks.extend(removals);
+    tasks.extend(plan(catalog, platform, distro, request)?);
+    let apt_update_planned = tasks.iter().any(|task| task.id == "wsl-apt-update");
+    tasks.extend(postinstall::plan(
+        post,
+        platform,
+        distro,
+        &request.postinstall,
+        apt_update_planned,
+    )?);
+    tasks.sort_by_key(|task| task.id != "repair-winget");
+    // Steps asked for twice (e.g. the VS Code WSL extension) run once, where they first appear.
+    let mut seen = HashSet::new();
+    tasks.retain(|task| seen.insert(task.id.clone()));
+    Ok(tasks)
+}
+
 /// Catalogs and saved state for debloat and tweaks.
 pub struct SystemContext<'a> {
     pub tweaks: &'a TweakCatalog,
@@ -258,7 +288,7 @@ pub struct SystemContext<'a> {
     pub state: &'a Arc<TweakState>,
 }
 
-/// Debloat tasks (run before installs) and tweak tasks (run after everything else).
+/// Debloat tasks and tweak tasks; a run puts tweaks first, then debloat, then installs.
 pub fn plan_system(
     context: &SystemContext,
     platform: &PlatformInfo,
@@ -1072,6 +1102,50 @@ mod tests {
             plan_system(&context, &windows(), &unknown),
             Err(Error::UnknownItem(_))
         ));
+    }
+
+    #[test]
+    fn a_run_goes_quickest_first() {
+        let catalog = Catalog::load_embedded().unwrap();
+        let tweaks = TweakCatalog::load_embedded().unwrap();
+        let debloat = DebloatCatalog::load_embedded().unwrap();
+        let post = PostInstallCatalog::load_embedded().unwrap();
+        let state = Arc::new(TweakState::new(&std::env::temp_dir().join("in8-plan-run")));
+        let context = SystemContext {
+            tweaks: &tweaks,
+            debloat: &debloat,
+            state: &state,
+        };
+        let request = RunRequest {
+            postinstall: vec![crate::postinstall::PostInstallRequest {
+                id: "dev-folder".into(),
+                target: Target::Host,
+                values: Default::default(),
+                options: Vec::new(),
+            }],
+            tweaks: vec![TweakRequest {
+                id: "dark-mode".into(),
+                revert: false,
+            }],
+            debloat: vec!["clipchamp".into()],
+            ..apps(&[("7zip", Target::Host)])
+        };
+        let tasks = plan_run(&catalog, &context, &post, &windows(), None, &request).unwrap();
+        let ids = task_ids(&tasks);
+        let position = |prefix: &str| ids.iter().position(|id| id.starts_with(prefix)).unwrap();
+        assert!(position("tweak-dark-mode") < position("debloat-clipchamp"));
+        assert!(position("debloat-clipchamp") < position("7zip"));
+        assert!(position("7zip") < position("post-"), "{ids:?}");
+
+        // Without winget, repairing it comes before the debloat that may need it.
+        let request = RunRequest {
+            repair_winget: true,
+            apps: Vec::new(),
+            ..request
+        };
+        let no_winget = platform(Os::Windows, &[]);
+        let tasks = plan_run(&catalog, &context, &post, &no_winget, None, &request).unwrap();
+        assert_eq!(task_ids(&tasks)[..2], ["repair-winget", "tweak-dark-mode"]);
     }
 
     #[test]

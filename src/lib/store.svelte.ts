@@ -757,24 +757,21 @@ class AppStore {
     if (this.running || this.selectionCount === 0) return;
     const dryRun = this.dryRun;
     const request = this.currentSelection();
+    const managersChanged = request.setupFlatpak || request.repairWinget;
+    // A real run starts from a clean slate; a simulation keeps the selection to run it for real next.
+    if (!dryRun) this.clearSelection();
     this.resetRun();
     this.running = true;
     try {
       this.summary = await startRun(request, dryRun, (event) => this.onEvent(event));
     } catch (error) {
       this.runError = message(error);
+      // Rejected before anything ran (e.g. an app became unavailable): give the selection back.
+      if (!dryRun && this.tasks.length === 0) this.restoreSelection(request);
     } finally {
       this.running = false;
     }
     if (!dryRun) {
-      this.wslToggles.clear();
-      this.distroToInstall = null;
-      this.tweakChoices.clear();
-      this.debloatSelected.clear();
-      this.postSelected.clear();
-      const managersChanged = this.setupFlatpak || this.repairWinget;
-      this.setupFlatpak = false;
-      this.repairWinget = false;
       // A run can add Flatpak, winget or the distro's packages; detect managers again first.
       if (this.platform?.os === "linux" || managersChanged) await this.reloadPlatform().catch(() => {});
       await Promise.all([
