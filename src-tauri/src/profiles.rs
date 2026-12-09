@@ -471,7 +471,6 @@ mod tests {
         )
         .expect("built-in profiles should be valid");
         assert!(profiles.iter().any(|p| p.id == "dev-on-wsl"));
-        assert!(profiles.iter().any(|p| p.id == "my-setup"));
     }
 
     #[test]

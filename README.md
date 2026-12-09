@@ -12,7 +12,7 @@ profiles, reversible tweaks and an editable catalog.
   on Windows; Flatpak first with apt, dnf or pacman on Linux, asking for your password once per run.
 - **WSL** — keep languages and dev tools inside Linux on Windows: install WSL and a distro, turn on systemd,
   Docker Engine without Docker Desktop, VS Code connected to WSL, `.wslconfig`.
-- **Profiles** — one click selects a whole set (My setup, Essentials, Dev on WSL, Gaming, Media & chat), or save your own.
+- **Profiles** — one click selects a whole set (Essentials, Dev on WSL, Gaming, Media & chat), or save your own.
 - **Debloat** — remove preinstalled Windows apps you don't use.
 - **Tweaks** — dark mode, Explorer, taskbar, privacy and performance settings; every one can be reverted.
 - **Post-install** — Git name and email, SSH key, VS Code extensions, toolchains, projects folder, dotfiles.
