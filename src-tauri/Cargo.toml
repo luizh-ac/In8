@@ -1,6 +1,6 @@
 [package]
 name = "in8"
-version = "0.2.1"
+version = "0.3.0"
 description = "Get a freshly formatted PC ready: apps, debloat, tweaks and post-install setup"
 edition = "2024"
 rust-version = "1.90"

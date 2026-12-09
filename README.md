@@ -13,9 +13,12 @@ profiles, reversible tweaks and an editable catalog.
 - **WSL** — keep languages and dev tools inside Linux on Windows: install WSL and a distro, turn on systemd,
   Docker Engine without Docker Desktop, VS Code connected to WSL, `.wslconfig`.
 - **Profiles** — one click selects a whole set (Essentials, Dev on WSL, Gaming, Media & chat), or save your own.
-- **Debloat** — remove preinstalled Windows apps you don't use.
-- **Tweaks** — dark mode, Explorer, taskbar, privacy and performance settings; every one can be reverted.
+- **Debloat** — remove preinstalled Windows apps and optional features you don't use (Copilot, Phone Link, LinkedIn,
+  Widgets, Internet Explorer mode…).
+- **Tweaks** — dark mode, Explorer, taskbar, privacy and performance settings, desktop icon size; on/off tweaks can
+  be reverted.
 - **Post-install** — Git name and email, SSH key, VS Code extensions, toolchains, projects folder, dotfiles.
+- **Queue** — runs keep going in their own tab while you pick more; add to the queue at any time.
 - **Dry run** — preview every command before anything touches your system.
 - **Backup** — export your selection and saved profiles to a file and import it after formatting.
 
