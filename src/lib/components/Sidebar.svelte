@@ -32,7 +32,8 @@
   </div>
   <nav class="flex flex-col gap-1">
     {#each items as [view, label] (view)}
-      {@const active = store.view === view || (view === "apps" && store.view === "run")}
+      <!-- Reviewing a selection is the first step of the queue. -->
+      {@const active = store.view === view || (view === "queue" && store.view === "run")}
       <button
         type="button"
         class="rounded-md px-3 py-2 text-left text-sm transition-colors
