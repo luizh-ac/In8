@@ -499,8 +499,18 @@ class AppStore {
 
   /** Picks apply or revert for a tweak; choosing the current choice again clears it. */
   chooseTweak(id: string, choice: TweakChoice): void {
-    if (this.tweakChoices.get(id) === choice) this.tweakChoices.delete(id);
-    else this.tweakChoices.set(id, choice);
+    if (this.tweakChoices.get(id) === choice) {
+      this.tweakChoices.delete(id);
+      return;
+    }
+    // Only one tweak of a group (e.g. an icon size) at a time.
+    const group = this.tweaks.find((tweak) => tweak.id === id)?.group;
+    if (group) {
+      for (const other of this.tweaks) {
+        if (other.group === group) this.tweakChoices.delete(other.id);
+      }
+    }
+    this.tweakChoices.set(id, choice);
   }
 
   toggleDebloat(id: string): void {

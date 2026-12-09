@@ -197,6 +197,12 @@ export type TweakCategory = "appearance" | "explorer" | "taskbar" | "privacy" | 
 
 export type TweakAction =
   | { type: "registry"; hive: "HKCU" | "HKLM"; key: string; value: string; data: { dword: number } | { string: string } }
+  | {
+      type: "folderView";
+      folderType: string;
+      values: { value: string; data: { dword: number } | { string: string } }[];
+    }
+  | { type: "restartExplorer" }
   | { type: "powerPlan"; scheme: string }
   | { type: "gsettings"; schema: string; key: string; value: string };
 
@@ -209,6 +215,8 @@ export interface Tweak {
   description: string;
   /** Shows up fully only after signing out. */
   signOut: boolean;
+  /** Alternatives (e.g. icon sizes): only one tweak of a group at a time. */
+  group?: string;
   actions: TweakAction[];
 }
 

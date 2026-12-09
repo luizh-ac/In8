@@ -11,10 +11,10 @@
       .filter((group) => group.tweaks.length > 0),
   );
 
-  /** Selects every tweak in the group that isn't on yet. */
+  /** Selects every tweak in the category that isn't on yet, except alternatives (like icon sizes). */
   function selectGroup(tweaks: TweakInfo[]): void {
     for (const tweak of tweaks) {
-      if (!tweak.applied) store.tweakChoices.set(tweak.id, "apply");
+      if (!tweak.applied && !tweak.group) store.tweakChoices.set(tweak.id, "apply");
     }
   }
 </script>
@@ -46,7 +46,7 @@
       <h3 class="text-sm font-semibold tracking-wide text-zinc-500 uppercase">
         {tweakCategoryLabels[group.category]}
       </h3>
-      {#if group.tweaks.some((tweak) => !tweak.applied)}
+      {#if group.tweaks.some((tweak) => !tweak.applied && !tweak.group)}
         <button
           type="button"
           onclick={() => selectGroup(group.tweaks)}

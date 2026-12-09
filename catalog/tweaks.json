@@ -13,6 +13,42 @@
       ]
     },
     {
+      "id": "desktop-icons-small",
+      "os": "windows",
+      "category": "appearance",
+      "name": "Small desktop icons",
+      "description": "Desktop icons at the small size. File Explorer restarts, so its open windows close.",
+      "group": "desktop-icon-size",
+      "actions": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\Shell\\Bags\\1\\Desktop", "value": "IconSize", "data": { "dword": 32 } },
+        { "type": "restartExplorer" }
+      ]
+    },
+    {
+      "id": "desktop-icons-medium",
+      "os": "windows",
+      "category": "appearance",
+      "name": "Medium desktop icons",
+      "description": "Desktop icons at the medium size (Windows' default). File Explorer restarts, so its open windows close.",
+      "group": "desktop-icon-size",
+      "actions": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\Shell\\Bags\\1\\Desktop", "value": "IconSize", "data": { "dword": 48 } },
+        { "type": "restartExplorer" }
+      ]
+    },
+    {
+      "id": "desktop-icons-large",
+      "os": "windows",
+      "category": "appearance",
+      "name": "Large desktop icons",
+      "description": "Desktop icons at the large size. File Explorer restarts, so its open windows close.",
+      "group": "desktop-icon-size",
+      "actions": [
+        { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\Shell\\Bags\\1\\Desktop", "value": "IconSize", "data": { "dword": 96 } },
+        { "type": "restartExplorer" }
+      ]
+    },
+    {
       "id": "show-file-extensions",
       "os": "windows",
       "category": "explorer",
@@ -42,6 +78,25 @@
       "description": "Start in This PC instead of Home.",
       "actions": [
         { "type": "registry", "hive": "HKCU", "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "LaunchTo", "data": { "dword": 1 } }
+      ]
+    },
+    {
+      "id": "downloads-no-grouping",
+      "os": "windows",
+      "category": "explorer",
+      "name": "Don't group Downloads by date",
+      "description": "Downloads lists files without the Today / Earlier this week groups, in File Explorer and in Open and Save dialogs.",
+      "signOut": true,
+      "actions": [
+        {
+          "type": "folderView",
+          "folderType": "885A186E-A440-4ADA-812B-DB871B942259",
+          "values": [
+            { "value": "GroupView", "data": { "dword": 0 } },
+            { "value": "GroupByKey:FMTID", "data": { "string": "{00000000-0000-0000-0000-000000000000}" } },
+            { "value": "GroupByKey:PID", "data": { "dword": 0 } }
+          ]
+        }
       ]
     },
     {
