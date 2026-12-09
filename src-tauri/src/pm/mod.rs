@@ -80,6 +80,12 @@ pub enum InstallAction {
         distro: String,
         extension: String,
     },
+    /// Uninstalls an app listed under Windows' Uninstall key. Some uninstallers report success with
+    /// another exit code (Copilot's returns 19), so the key is checked again afterwards.
+    UninstallArp {
+        cmd: Cmd,
+        key: String,
+    },
 }
 
 impl InstallAction {
@@ -89,7 +95,7 @@ impl InstallAction {
             Self::Command(cmd) => cmd.display(),
             Self::GithubRelease(package) => github::describe(package),
             Self::VscodeExtension(extension) => format!("code --install-extension {extension}"),
-            Self::HostTool(cmd) => cmd.display(),
+            Self::HostTool(cmd) | Self::UninstallArp { cmd, .. } => cmd.display(),
             Self::Root(cmd) => format!("(as administrator) {}", cmd.display()),
             Self::CreateDir(path) => crate::postinstall::describe_dir(path),
             Self::SshKey(job) => crate::postinstall::describe_ssh(job),

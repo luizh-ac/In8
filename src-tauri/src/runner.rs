@@ -301,7 +301,7 @@ pub fn plan_system(
         removals.push(Task {
             id: format!("debloat-{id}"),
             label: format!("Remove {}", item.name),
-            action: InstallAction::Command(debloat::remove_cmd(item)),
+            action: debloat::remove_action(item),
             kind: TaskKind::Remove,
             needs: None,
         });
@@ -596,6 +596,17 @@ fn execute(
     };
     let code = match &task.action {
         InstallAction::Command(cmd) => run_process(&task.id, cmd, emit),
+        InstallAction::UninstallArp { cmd, key } => {
+            let code = run_process(&task.id, cmd, emit);
+            if code != Some(0) && !debloat::arp_installed(key) {
+                emit(output(
+                    "The uninstaller didn't report success, but the app is no longer installed."
+                        .into(),
+                ));
+                return (TaskStatus::Removed, code);
+            }
+            code
+        }
         InstallAction::Tweak(job) => {
             let mut log = |line: String| emit(output(line));
             let result = if job.revert {

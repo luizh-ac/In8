@@ -9,7 +9,7 @@ use crate::catalog::WingetPackage;
 use crate::error::{Error, Result};
 use crate::exec::{self, Cmd};
 use crate::platform::{Os, PlatformInfo};
-use crate::pm::winget;
+use crate::pm::{InstallAction, winget};
 
 const EMBEDDED_DEBLOAT: &str = include_str!("../../catalog/debloat.json");
 
@@ -304,6 +304,25 @@ fn powershell(script: &str) -> Cmd {
     Cmd::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script])
 }
 
+/// What removes an item: its command, checked afterwards when the item is found by its Uninstall key.
+pub fn remove_action(item: &DebloatItem) -> InstallAction {
+    let cmd = remove_cmd(item);
+    match &item.arp {
+        Some(key) => InstallAction::UninstallArp {
+            cmd,
+            key: key.clone(),
+        },
+        None => InstallAction::Command(cmd),
+    }
+}
+
+/// Whether an app is still listed under an Uninstall key.
+pub fn arp_installed(key: &str) -> bool {
+    uninstall_keys()
+        .iter()
+        .any(|entry| entry.key.eq_ignore_ascii_case(key))
+}
+
 /// The command that removes an item for the current user.
 pub fn remove_cmd(item: &DebloatItem) -> Cmd {
     if let Some(capability) = &item.capability {
@@ -376,6 +395,14 @@ mod tests {
             )]
         );
         assert!(catalog.get("steps-recorder").unwrap().requires_admin());
+        assert!(matches!(
+            remove_action(catalog.get("copilot").unwrap()),
+            InstallAction::UninstallArp { key, .. } if key == "Microsoft Copilot"
+        ));
+        assert!(matches!(
+            remove_action(catalog.get("clipchamp").unwrap()),
+            InstallAction::Command(_)
+        ));
         let copilot = remove_cmd(catalog.get("copilot").unwrap());
         assert_eq!(copilot.program, "winget");
         assert!(
