@@ -75,6 +75,8 @@ $installer && cp "src-tauri/target/$target/release/bundle/nsis/"*.exe "$out/"
 echo "Copied to $out"
 
 if $run; then
+    # WSL hands a file to Windows only if it's executable, and the linker doesn't mark .exe files as such.
+    chmod +x "$out/in8.exe"
     "$out/in8.exe" &
     disown
 fi
