@@ -159,13 +159,38 @@ pub fn capture(cmd: &Cmd) -> Option<String> {
     output
         .status
         .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+        .then(|| decode_output(&output.stdout))
 }
 
 /// Runs a short command and returns its stdout whatever the exit code (`None` if it couldn't start).
 pub fn capture_stdout(cmd: &Cmd) -> Option<String> {
     let output = cmd.to_command().output().ok()?;
-    Some(String::from_utf8_lossy(&output.stdout).into_owned())
+    Some(decode_output(&output.stdout))
+}
+
+/// Whether output starts like UTF-16LE: a BOM, or an ASCII character followed by a zero byte.
+/// Some Windows tools write it whatever we ask, like the inbox `wsl.exe`, which ignores `WSL_UTF8`.
+pub fn looks_utf16(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0xFF, 0xFE]) || matches!(bytes, [first, 0, ..] if *first != 0)
+}
+
+/// Decodes UTF-16LE bytes (an odd trailing byte is dropped) without the BOM.
+pub fn decode_utf16(bytes: &[u8]) -> String {
+    let units: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .collect();
+    let text = String::from_utf16_lossy(&units);
+    text.strip_prefix('\u{FEFF}').unwrap_or(&text).to_string()
+}
+
+/// Command output as text: UTF-16LE when it looks like it, UTF-8 otherwise.
+pub fn decode_output(bytes: &[u8]) -> String {
+    if looks_utf16(bytes) {
+        decode_utf16(bytes)
+    } else {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
 }
 
 fn quote_for_display(part: &str) -> String {
@@ -200,6 +225,17 @@ fn new_console_window(_command: &mut Command) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decodes_utf16_output_and_leaves_utf8_alone() {
+        let utf16: Vec<u8> = "\u{FEFF}não instalado"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        assert_eq!(decode_output(&utf16), "não instalado");
+        assert_eq!(decode_output("não instalado".as_bytes()), "não instalado");
+        assert_eq!(decode_output(b""), "");
+    }
 
     #[test]
     fn display_quotes_only_when_needed() {

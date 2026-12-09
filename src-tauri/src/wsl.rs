@@ -12,6 +12,10 @@ use crate::platform::parse_os_release;
 use crate::pm::apt;
 
 pub const VSCODE_WSL_EXTENSION: &str = "ms-vscode-remote.remote-wsl";
+/// The WSL package on winget. A fresh Windows only has the inbox `wsl.exe`, which doesn't know
+/// `--no-distribution` (or `--version`) and answers "not installed" to everything; once the package
+/// is installed, that same `wsl.exe` hands every command over to it.
+pub const WINGET_ID: &str = "Microsoft.WSL";
 const DOCKER_DESKTOP_DISTROS: &[&str] = &["docker-desktop", "docker-desktop-data"];
 const WSLCONFIG_SECTION: &str = "wsl2";
 

@@ -8,10 +8,10 @@ use std::thread;
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{App, Catalog, Target};
+use crate::catalog::{App, Catalog, Target, WingetPackage};
 use crate::debloat::{self, DebloatCatalog};
 use crate::error::{Error, Result};
-use crate::exec::Cmd;
+use crate::exec::{self, Cmd};
 use crate::platform::{Os, PlatformInfo};
 use crate::pm::{self, InstallAction, InstallOutcome, PmId, apt, github};
 use crate::resolve::{Resolution, resolve, resolve_wsl};
@@ -334,11 +334,23 @@ fn plan_wsl(
     let mut tasks = Vec::new();
 
     if wants(&WslAction::InstallWsl) {
-        tasks.push(setup_task(
+        tasks.push(Task {
+            id: "wsl-package".into(),
+            label: "Install the WSL package".into(),
+            action: InstallAction::Command(pm::winget::install_cmd(&WingetPackage::Id(
+                wsl::WINGET_ID.into(),
+            ))),
+            kind: TaskKind::Install(PmId::Winget),
+            needs: None,
+        });
+        // Turns on the Virtual Machine Platform; only the installed package understands it.
+        let mut enable = setup_task(
             "wsl-install",
             "Install WSL",
             wsl::wsl().args(["--install", "--no-distribution"]),
-        ));
+        );
+        enable.needs = Some("wsl-package".into());
+        tasks.push(enable);
     }
     for action in actions {
         if let WslAction::InstallDistro { distro } = action {
@@ -702,33 +714,57 @@ fn status_for(kind: TaskKind, code: Option<i32>) -> TaskStatus {
 }
 
 /// Splits on both `\n` and `\r` so progress updates that rewrite the same line become separate lines.
+/// The encoding (UTF-8 or UTF-16LE) is decided from the first bytes of the stream.
 fn read_lines(mut stream: impl Read, tx: &mpsc::Sender<String>) {
     let mut buffer = [0u8; 4096];
     let mut pending = Vec::new();
+    let mut utf16 = None;
     loop {
         let read = match stream.read(&mut buffer) {
             Ok(0) | Err(_) => break,
             Ok(read) => read,
         };
-        for &byte in &buffer[..read] {
-            if byte == b'\n' || byte == b'\r' {
-                flush_line(&mut pending, tx);
-            } else {
-                pending.push(byte);
-            }
+        pending.extend_from_slice(&buffer[..read]);
+        if utf16.is_none() && pending.len() >= 2 {
+            utf16 = Some(exec::looks_utf16(&pending));
+        }
+        if let Some(utf16) = utf16 {
+            send_complete_lines(&mut pending, utf16, tx);
         }
     }
-    flush_line(&mut pending, tx);
+    send_line(&pending, utf16.unwrap_or(false), tx);
 }
 
-fn flush_line(pending: &mut Vec<u8>, tx: &mpsc::Sender<String>) {
-    if pending.is_empty() {
+/// Sends every finished line in `pending` and keeps the unfinished rest.
+fn send_complete_lines(pending: &mut Vec<u8>, utf16: bool, tx: &mpsc::Sender<String>) {
+    let unit = if utf16 { 2 } else { 1 };
+    let mut start = 0;
+    let mut at = 0;
+    while at + unit <= pending.len() {
+        if matches!(
+            &pending[at..at + unit],
+            [b'\n'] | [b'\r'] | [b'\n', 0] | [b'\r', 0]
+        ) {
+            send_line(&pending[start..at], utf16, tx);
+            start = at + unit;
+        }
+        at += unit;
+    }
+    pending.drain(..start);
+}
+
+fn send_line(bytes: &[u8], utf16: bool, tx: &mpsc::Sender<String>) {
+    if bytes.is_empty() {
         return;
     }
-    if let Some(line) = normalize_line(&String::from_utf8_lossy(pending)) {
+    let text = if utf16 {
+        exec::decode_utf16(bytes)
+    } else {
+        String::from_utf8_lossy(bytes).into_owned()
+    };
+    if let Some(line) = normalize_line(&text) {
         let _ = tx.send(line);
     }
-    pending.clear();
 }
 
 /// Drops spinner frames and progress bars that winget and others draw in place.
@@ -1136,5 +1172,51 @@ mod tests {
             normalize_line("  Successfully installed  "),
             Some("Successfully installed".to_string())
         );
+    }
+
+    /// Hands out `size` bytes per read, so lines and UTF-16 pairs get cut across reads.
+    struct Trickle<'a> {
+        bytes: &'a [u8],
+        size: usize,
+    }
+
+    impl Read for Trickle<'_> {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            let count = self.size.min(self.bytes.len()).min(buffer.len());
+            buffer[..count].copy_from_slice(&self.bytes[..count]);
+            self.bytes = &self.bytes[count..];
+            Ok(count)
+        }
+    }
+
+    fn lines_of(bytes: &[u8], size: usize) -> Vec<String> {
+        let (tx, rx) = mpsc::channel();
+        read_lines(Trickle { bytes, size }, &tx);
+        drop(tx);
+        rx.into_iter().collect()
+    }
+
+    #[test]
+    fn reads_utf8_and_utf16_output_in_small_pieces() {
+        let text = "O WSL não está instalado.\r\nVocê pode instalar\r\n";
+        let utf16: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let expected = ["O WSL não está instalado.", "Você pode instalar"];
+        for size in [1, 3, 4096] {
+            assert_eq!(lines_of(text.as_bytes(), size), expected);
+            assert_eq!(lines_of(&utf16, size), expected);
+        }
+    }
+
+    #[test]
+    fn install_wsl_installs_the_package_first() {
+        let catalog = Catalog::parse(CATALOG).unwrap();
+        let request = RunRequest {
+            wsl: vec![WslAction::InstallWsl],
+            ..Default::default()
+        };
+        let tasks = plan(&catalog, &windows(), None, &request).unwrap();
+        assert_eq!(task_ids(&tasks), ["wsl-package", "wsl-install"]);
+        assert!(tasks[0].action.display().contains("Microsoft.WSL"));
+        assert_eq!(tasks[1].needs.as_deref(), Some("wsl-package"));
     }
 }
