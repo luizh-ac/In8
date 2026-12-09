@@ -16,6 +16,7 @@
     { "id": "office-hub", "name": "Microsoft 365 (Office) app", "description": "Launcher for Office web apps and offers.", "level": "safe", "appx": ["Microsoft.MicrosoftOfficeHub"] },
     { "id": "cortana", "name": "Cortana", "description": "Discontinued assistant.", "level": "safe", "appx": ["Microsoft.549981C3F5F10"] },
     { "id": "dev-home", "name": "Dev Home", "description": "Discontinued developer dashboard.", "level": "safe", "appx": ["Microsoft.Windows.DevHome"] },
+    { "id": "copilot", "name": "Copilot", "description": "The Copilot app, installed for every user. Hide its taskbar button in Tweaks.", "level": "safe", "arp": "Microsoft Copilot" },
     { "id": "phone-link", "name": "Phone Link", "description": "Links an Android phone or iPhone to the PC.", "level": "safe", "appx": ["Microsoft.YourPhone"] },
     { "id": "linkedin", "name": "LinkedIn", "description": "LinkedIn app; the website works the same.", "level": "safe", "appx": ["7EE7776C.LinkedInforWindows"] },
     { "id": "quick-assist", "name": "Quick Assist", "description": "Remote help between two PCs. Back from the Microsoft Store when needed.", "level": "safe", "appx": ["MicrosoftCorporationII.QuickAssist"] },
@@ -45,9 +46,9 @@
       "winget": "Microsoft.OneDrive"
     },
     {
-      "id": "copilot",
-      "name": "Copilot",
-      "description": "The Copilot app. Hide its taskbar button in Tweaks.",
+      "id": "copilot-store",
+      "name": "Copilot (Store version)",
+      "description": "The earlier Copilot app. Hide its taskbar button in Tweaks.",
       "level": "advanced",
       "appx": ["Microsoft.Copilot", "Microsoft.Windows.Ai.Copilot.Provider"]
     },

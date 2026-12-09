@@ -233,6 +233,8 @@ export interface DebloatItem {
   capability?: string;
   /** The servicing package In8 checks to know whether the capability is installed. */
   cbs?: string;
+  /** The app's key under Windows' Uninstall registry key; removed with winget. */
+  arp?: string;
 }
 
 export interface DebloatInfo extends DebloatItem {

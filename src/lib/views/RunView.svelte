@@ -133,7 +133,7 @@
           <span class="text-xs text-amber-600 dark:text-amber-400">{text.tweaks.admin}</span>
         {/if}
         <span class="ml-auto text-xs text-zinc-400">
-          {item.capability ? text.debloat.feature : item.winget ? "winget" : "Appx"}
+          {item.capability ? text.debloat.feature : item.winget || item.arp ? "winget" : "Appx"}
         </span>
       </li>
     {/each}

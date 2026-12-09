@@ -58,6 +58,10 @@ pub struct DebloatItem {
     /// The servicing package that is installed while the capability is (read without administrator rights).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cbs: Option<String>,
+    /// The app's key under the Windows `Uninstall` registry key, for apps winget only knows from there
+    /// (like the Copilot app). Removed with `winget uninstall --product-code`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arp: Option<String>,
 }
 
 impl DebloatItem {
@@ -92,6 +96,14 @@ fn is_appx_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
 }
 
+/// Uninstall keys are product names ("Microsoft Copilot") or GUIDs ("{…}").
+fn is_arp_key(key: &str) -> bool {
+    !key.trim().is_empty()
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || " .-_{}".contains(c))
+}
+
 impl DebloatCatalog {
     pub fn load_embedded() -> Result<Self> {
         Self::parse(EMBEDDED_DEBLOAT)
@@ -117,9 +129,17 @@ impl DebloatCatalog {
             }
             let kinds = usize::from(!item.appx.is_empty())
                 + usize::from(item.winget.is_some())
-                + usize::from(item.capability.is_some());
+                + usize::from(item.capability.is_some())
+                + usize::from(item.arp.is_some());
             if kinds != 1 {
-                return Err(invalid("needs exactly one of appx, winget or capability"));
+                return Err(invalid(
+                    "needs exactly one of appx, winget, capability or arp",
+                ));
+            }
+            if item.arp.as_deref().is_some_and(|key| !is_arp_key(key)) {
+                return Err(invalid(
+                    "arp keys use letters, digits, spaces, dots, dashes, underscores and braces",
+                ));
             }
             if item.capability.is_some() != item.cbs.is_some() {
                 return Err(invalid("a capability needs its cbs package, and only it"));
@@ -173,24 +193,37 @@ pub fn list(catalog: &DebloatCatalog, platform: &PlatformInfo) -> Result<Vec<Deb
     } else {
         HashSet::new()
     };
+    let arp = if catalog.items.iter().any(|item| item.arp.is_some()) {
+        uninstall_keys()
+    } else {
+        Vec::new()
+    };
     Ok(catalog
         .items
         .iter()
-        .map(|item| DebloatInfo {
-            requires_admin: item.requires_admin(),
-            installed: item
-                .cbs
-                .as_ref()
-                .is_some_and(|name| cbs.contains(&name.to_lowercase()))
-                || item
-                    .appx
-                    .iter()
-                    .any(|name| appx.contains(&name.to_lowercase()))
-                || item
-                    .winget
-                    .as_ref()
-                    .is_some_and(|id| winget_installed.contains(&id.to_lowercase())),
-            item: item.clone(),
+        .map(|item| {
+            let found = item
+                .arp
+                .as_deref()
+                .and_then(|key| arp.iter().find(|entry| entry.key.eq_ignore_ascii_case(key)));
+            DebloatInfo {
+                // Uninstalling something installed for every user needs administrator rights.
+                requires_admin: item.requires_admin() || found.is_some_and(|entry| entry.machine),
+                installed: found.is_some()
+                    || item
+                        .cbs
+                        .as_ref()
+                        .is_some_and(|name| cbs.contains(&name.to_lowercase()))
+                    || item
+                        .appx
+                        .iter()
+                        .any(|name| appx.contains(&name.to_lowercase()))
+                    || item
+                        .winget
+                        .as_ref()
+                        .is_some_and(|id| winget_installed.contains(&id.to_lowercase())),
+                item: item.clone(),
+            }
         })
         .collect())
 }
@@ -227,6 +260,46 @@ fn installed_cbs_packages() -> HashSet<String> {
     HashSet::new()
 }
 
+/// A key under one of the `Uninstall` registry keys.
+struct UninstallEntry {
+    key: String,
+    /// Installed for every user (under HKLM).
+    machine: bool,
+}
+
+/// Apps in Windows' "Installed apps" list, from the 64-bit, 32-bit and per-user `Uninstall` keys.
+#[cfg(windows)]
+fn uninstall_keys() -> Vec<UninstallEntry> {
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
+    const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    const UNINSTALL_32: &str = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+    [
+        (HKEY_LOCAL_MACHINE, UNINSTALL, true),
+        (HKEY_LOCAL_MACHINE, UNINSTALL_32, true),
+        (HKEY_CURRENT_USER, UNINSTALL, false),
+    ]
+    .into_iter()
+    .filter_map(|(hive, path, machine)| {
+        let keys = RegKey::predef(hive)
+            .open_subkey_with_flags(path, KEY_READ)
+            .ok()?;
+        Some(
+            keys.enum_keys()
+                .flatten()
+                .map(|key| UninstallEntry { key, machine })
+                .collect::<Vec<_>>(),
+        )
+    })
+    .flatten()
+    .collect()
+}
+
+#[cfg(not(windows))]
+fn uninstall_keys() -> Vec<UninstallEntry> {
+    Vec::new()
+}
+
 fn powershell(script: &str) -> Cmd {
     Cmd::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script])
 }
@@ -235,6 +308,17 @@ fn powershell(script: &str) -> Cmd {
 pub fn remove_cmd(item: &DebloatItem) -> Cmd {
     if let Some(capability) = &item.capability {
         return powershell(REMOVE_CAPABILITY_SCRIPT).env("IN8_CAPABILITY", capability.as_str());
+    }
+    if let Some(key) = &item.arp {
+        return Cmd::new("winget").args([
+            "uninstall",
+            "--product-code",
+            key.as_str(),
+            "--exact",
+            "--silent",
+            "--accept-source-agreements",
+            "--disable-interactivity",
+        ]);
     }
     match &item.winget {
         Some(id) => Cmd::new("winget").args([
@@ -292,6 +376,14 @@ mod tests {
             )]
         );
         assert!(catalog.get("steps-recorder").unwrap().requires_admin());
+        let copilot = remove_cmd(catalog.get("copilot").unwrap());
+        assert_eq!(copilot.program, "winget");
+        assert!(
+            copilot
+                .args
+                .windows(2)
+                .any(|pair| pair == ["--product-code", "Microsoft Copilot"])
+        );
     }
 
     /// Reads this machine (nothing changes): which debloat items are installed and which tweaks are applied.
@@ -321,5 +413,8 @@ mod tests {
         let no_cbs = r#"{ "version": 1, "items": [ { "id": "x", "name": "X", "description": "",
             "level": "safe", "capability": "App.StepsRecorder" } ] }"#;
         assert!(DebloatCatalog::parse(no_cbs).is_err());
+        let bad_arp = r#"{ "version": 1, "items": [ { "id": "x", "name": "X", "description": "",
+            "level": "safe", "arp": "a\\b" } ] }"#;
+        assert!(DebloatCatalog::parse(bad_arp).is_err());
     }
 }
