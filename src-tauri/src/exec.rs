@@ -176,10 +176,8 @@ pub fn looks_utf16(bytes: &[u8]) -> bool {
 
 /// Decodes UTF-16LE bytes (an odd trailing byte is dropped) without the BOM.
 pub fn decode_utf16(bytes: &[u8]) -> String {
-    let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-        .collect();
+    let (pairs, _) = bytes.as_chunks::<2>();
+    let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
     let text = String::from_utf16_lossy(&units);
     text.strip_prefix('\u{FEFF}').unwrap_or(&text).to_string()
 }
