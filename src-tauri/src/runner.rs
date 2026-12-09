@@ -323,9 +323,9 @@ pub fn plan_system(
         tweak_tasks.push(Task {
             id: format!("tweak-{}", tweak.id),
             label: if wanted.revert {
-                format!("Revert: {}", tweak.name)
+                format!("Revert: {}", tweak.full_name())
             } else {
-                tweak.name.clone()
+                tweak.full_name()
             },
             action: InstallAction::Tweak(Box::new(TweakJob {
                 tweak: tweak.clone(),

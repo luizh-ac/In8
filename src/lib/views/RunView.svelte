@@ -113,9 +113,10 @@
       </li>
     {/if}
     {#each store.selectedTweaks as tweak (tweak.id)}
+      {@const name = tweak.option ? `${tweak.name}: ${tweak.option}` : tweak.name}
       <li class="flex items-center gap-3 px-4 py-2 text-sm">
         <span class="font-medium">
-          {store.tweakChoices.get(tweak.id) === "revert" ? text.run.revertLabel(tweak.name) : tweak.name}
+          {store.tweakChoices.get(tweak.id) === "revert" ? text.run.revertLabel(name) : name}
         </span>
         {#if tweak.requiresAdmin}
           <span class="text-xs text-amber-600 dark:text-amber-400">{text.tweaks.admin}</span>

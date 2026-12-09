@@ -194,6 +194,7 @@ export const en = {
     checkAgain: "Check again",
     none: "No tweaks for this system yet. On Linux, tweaks need GNOME.",
     applied: "On",
+    current: "Current setting",
     admin: "Admin",
     signOut: "After sign-out",
     signOutHint: "Shows up fully after you sign out or restart.",

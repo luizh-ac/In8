@@ -217,6 +217,8 @@ export interface Tweak {
   signOut: boolean;
   /** Alternatives (e.g. icon sizes): only one tweak of a group at a time. */
   group?: string;
+  /** In a group, this alternative's short name ("Small"). */
+  option?: string;
   actions: TweakAction[];
 }
 

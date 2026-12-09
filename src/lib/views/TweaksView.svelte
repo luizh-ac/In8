@@ -11,6 +11,17 @@
       .filter((group) => group.tweaks.length > 0),
   );
 
+  /** A category's rows: one per tweak, but alternatives (like icon sizes) share one row. */
+  function rows(tweaks: TweakInfo[]): TweakInfo[][] {
+    const result: TweakInfo[][] = [];
+    for (const tweak of tweaks) {
+      const row = tweak.group ? result.find((r) => r[0].group === tweak.group) : undefined;
+      if (row) row.push(tweak);
+      else result.push([tweak]);
+    }
+    return result;
+  }
+
   /** Selects every tweak in the category that isn't on yet, except alternatives (like icon sizes). */
   function selectGroup(tweaks: TweakInfo[]): void {
     for (const tweak of tweaks) {
@@ -57,13 +68,14 @@
       {/if}
     </div>
     <ul class="mt-3 divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-      {#each group.tweaks as tweak (tweak.id)}
+      {#each rows(group.tweaks) as row (row[0].id)}
+        {@const tweak = row[0]}
         {@const choice = store.tweakChoices.get(tweak.id)}
         <li class="flex items-center gap-4 px-4 py-3">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-medium">{tweak.name}</span>
-              {#if tweak.applied}
+              {#if tweak.applied && !tweak.group}
                 <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                   {t.applied}
                 </span>
@@ -81,6 +93,28 @@
             </div>
             <p class="mt-0.5 text-sm text-zinc-500">{tweak.description}</p>
           </div>
+          {#if tweak.group}
+            <!-- Alternatives: pick one; the current one is marked and there's nothing to revert. -->
+            <div class="flex shrink-0 gap-2" role="group" aria-label={tweak.name}>
+              {#each row as option (option.id)}
+                {@const picked = store.tweakChoices.get(option.id) === "apply"}
+                <button
+                  type="button"
+                  disabled={option.applied}
+                  aria-pressed={picked || option.applied}
+                  title={option.applied ? t.current : undefined}
+                  onclick={() => store.chooseTweak(option.id, "apply")}
+                  class="rounded-md border px-3 py-1.5 text-sm {option.applied
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    : picked
+                      ? 'border-indigo-500 bg-indigo-50 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200'
+                      : 'border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800'}"
+                >
+                  {option.option}
+                </button>
+              {/each}
+            </div>
+          {:else}
           <div class="flex shrink-0 gap-2">
             {#if tweak.revertible}
               <button
@@ -107,6 +141,7 @@
               </button>
             {/if}
           </div>
+          {/if}
         </li>
       {/each}
     </ul>

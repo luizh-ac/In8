@@ -45,10 +45,13 @@ pub struct Tweak {
     /// Shows up fully only after signing out (or restarting Explorer).
     #[serde(default)]
     pub sign_out: bool,
-    /// Tweaks of the same group are alternatives (e.g. icon sizes): one at a time, and they share
-    /// the values saved before the first of them, so reverting any goes back to how it was.
+    /// Tweaks of the same group are alternatives (e.g. icon sizes): one at a time, and no revert,
+    /// since going back is picking another. They share `name`, `description` and `category`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    /// In a group, this alternative's short name ("Small").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<String>,
     pub actions: Vec<TweakAction>,
 }
 
@@ -160,9 +163,12 @@ impl Hive {
 }
 
 impl Tweak {
-    /// Where the values saved before applying are kept in `state.json`.
-    fn state_key(&self) -> &str {
-        self.group.as_deref().unwrap_or(&self.id)
+    /// The name with the alternative, e.g. "Desktop icon size: Small".
+    pub fn full_name(&self) -> String {
+        match &self.option {
+            Some(option) => format!("{}: {option}", self.name),
+            None => self.name.clone(),
+        }
     }
 
     /// HKLM needs administrator rights.
@@ -296,18 +302,30 @@ impl TweakCatalog {
             if tweak.actions.is_empty() {
                 return Err(invalid("no actions"));
             }
+            if tweak.group.is_some()
+                != tweak
+                    .option
+                    .as_deref()
+                    .is_some_and(|option| !option.trim().is_empty())
+            {
+                return Err(invalid(
+                    "a tweak in a group needs an option name, and only then",
+                ));
+            }
             if let Some(group) = &tweak.group {
-                // A group's saved values live under its name, so it can't be a tweak's id.
                 let first = self
                     .tweaks
                     .iter()
                     .find(|other| other.group.as_ref() == Some(group));
                 if group.is_empty()
-                    || self.tweaks.iter().any(|other| other.id == *group)
-                    || first.is_some_and(|first| !same_targets(first, tweak))
+                    || first.is_some_and(|first| {
+                        first.name != tweak.name
+                            || first.description != tweak.description
+                            || first.category != tweak.category
+                    })
                 {
                     return Err(invalid(
-                        "a group needs its own name, and its tweaks must change the same things",
+                        "tweaks of a group share their name, description and category",
                     ));
                 }
             }
@@ -370,26 +388,6 @@ impl TweakCatalog {
     }
 }
 
-/// Two tweaks of a group must touch the same values in the same order, so one's saved values
-/// restore the other.
-fn same_targets(a: &Tweak, b: &Tweak) -> bool {
-    a.actions.len() == b.actions.len()
-        && a.actions.iter().zip(&b.actions).all(|pair| match pair {
-            (
-                TweakAction::Registry {
-                    hive, key, value, ..
-                },
-                TweakAction::Registry {
-                    hive: other_hive,
-                    key: other_key,
-                    value: other_value,
-                    ..
-                },
-            ) => hive == other_hive && key == other_key && value == other_value,
-            (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
-        })
-}
-
 /// A queued tweak for the runner.
 #[derive(Debug, Clone)]
 pub struct TweakJob {
@@ -434,9 +432,8 @@ pub fn list(catalog: &TweakCatalog, platform: &PlatformInfo, state: &TweakState)
         .map(|tweak| TweakInfo {
             requires_admin: tweak.requires_admin(),
             applied: tweak.actions.iter().all(is_applied),
-            // In a group only the tweak that's on now can be reverted.
-            revertible: saved.tweaks.contains_key(tweak.state_key())
-                && (tweak.group.is_none() || tweak.actions.iter().all(is_applied)),
+            // Alternatives aren't reverted: going back is picking another.
+            revertible: tweak.group.is_none() && saved.tweaks.contains_key(&tweak.id),
             tweak: tweak.clone(),
         })
         .collect()
@@ -566,14 +563,15 @@ pub fn apply(
     state: &TweakState,
     log: &mut dyn FnMut(String),
 ) -> std::result::Result<(), String> {
-    if state.get(tweak.state_key()).is_none() {
+    // Alternatives have no revert, so nothing to save for them.
+    if tweak.group.is_none() && state.get(&tweak.id).is_none() {
         let previous = tweak
             .actions
             .iter()
             .map(read_previous)
             .collect::<std::result::Result<Vec<_>, _>>()?;
         state.update(|file| {
-            file.tweaks.insert(tweak.state_key().to_owned(), previous);
+            file.tweaks.insert(tweak.id.clone(), previous);
         })?;
     }
     for action in &tweak.actions {
@@ -589,7 +587,7 @@ pub fn revert(
     state: &TweakState,
     log: &mut dyn FnMut(String),
 ) -> std::result::Result<(), String> {
-    let previous = state.get(tweak.state_key()).ok_or_else(|| {
+    let previous = state.get(&tweak.id).ok_or_else(|| {
         "In8 has no saved values for this tweak, so there's nothing to restore.".to_string()
     })?;
     if previous.len() != tweak.actions.len() {
@@ -600,7 +598,7 @@ pub fn revert(
         log(format!("Restored {}", describe_target(action)));
     }
     state.update(|file| {
-        file.tweaks.remove(tweak.state_key());
+        file.tweaks.remove(&tweak.id);
     })
 }
 
@@ -1084,19 +1082,18 @@ mod tests {
     }
 
     #[test]
-    fn tweaks_of_a_group_share_their_saved_values() {
+    fn tweaks_of_a_group_are_named_alternatives() {
         let catalog = TweakCatalog::load_embedded().unwrap();
         let small = catalog.get("desktop-icons-small").unwrap();
-        let large = catalog.get("desktop-icons-large").unwrap();
-        assert_eq!(small.state_key(), "desktop-icon-size");
-        assert_eq!(small.state_key(), large.state_key());
-        assert_eq!(catalog.get("dark-mode").unwrap().state_key(), "dark-mode");
+        assert_eq!(small.full_name(), "Desktop icon size: Small");
+        assert_eq!(catalog.get("dark-mode").unwrap().full_name(), "Dark mode");
 
-        let group = |id: &str, group: &str, key: &str| {
+        let tweak = |id: &str, name: &str, group: &str, option: &str| {
             format!(
-                r#"{{ "id": "{id}", "os": "windows", "category": "appearance", "name": "X", "description": "",
-                    "group": "{group}", "actions": [ {{ "type": "registry", "hive": "HKCU",
-                    "key": "{key}", "value": "V", "data": {{ "dword": 1 }} }} ] }}"#
+                r#"{{ "id": "{id}", "os": "windows", "category": "appearance", "name": "{name}",
+                    "description": "", "group": "{group}", "option": "{option}", "actions": [
+                    {{ "type": "registry", "hive": "HKCU", "key": "Software\\X", "value": "V",
+                    "data": {{ "dword": 1 }} }} ] }}"#
             )
         };
         let parse = |tweaks: &[String]| {
@@ -1105,28 +1102,10 @@ mod tests {
                 tweaks.join(",")
             ))
         };
-        assert!(
-            parse(&[
-                group("a", "g", "Software\\\\X"),
-                group("b", "g", "Software\\\\X")
-            ])
-            .is_ok()
-        );
-        // Different values to save, or a group named like a tweak, are refused.
-        assert!(
-            parse(&[
-                group("a", "g", "Software\\\\X"),
-                group("b", "g", "Software\\\\Y")
-            ])
-            .is_err()
-        );
-        assert!(
-            parse(&[
-                group("a", "b", "Software\\\\X"),
-                group("b", "c", "Software\\\\X")
-            ])
-            .is_err()
-        );
+        assert!(parse(&[tweak("a", "N", "g", "A"), tweak("b", "N", "g", "B")]).is_ok());
+        // Alternatives share the name, and each needs its option.
+        assert!(parse(&[tweak("a", "N", "g", "A"), tweak("b", "M", "g", "B")]).is_err());
+        assert!(parse(&[tweak("a", "N", "g", "")]).is_err());
     }
 
     /// Writes a folder view into fake bags under HKCU\Software\In8Test (deleted afterwards) and
@@ -1213,6 +1192,7 @@ mod tests {
             description: String::new(),
             sign_out: false,
             group: None,
+            option: None,
             actions: vec![
                 TweakAction::Registry {
                     hive: Hive::Hkcu,

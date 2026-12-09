@@ -199,6 +199,7 @@ export const ptBR: Strings = {
     checkAgain: "Verificar de novo",
     none: "Ainda não há ajustes para este sistema. No Linux, os ajustes precisam do GNOME.",
     applied: "Ativo",
+    current: "Configuração atual",
     admin: "Admin",
     signOut: "Após sair da conta",
     signOutHint: "Aparece por completo depois que você sair da conta ou reiniciar.",
