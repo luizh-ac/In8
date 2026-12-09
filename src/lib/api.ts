@@ -91,6 +91,11 @@ export function getTweaks(): Promise<TweakInfo[]> {
   return invoke<TweakInfo[]>("get_tweaks");
 }
 
+/** Opens Settings → Apps → Default apps (Windows only). */
+export function openDefaultApps(): Promise<void> {
+  return invoke<void>("open_default_apps");
+}
+
 /** Debloat items with whether they're installed (empty outside Windows). Takes a few seconds. */
 export function getDebloat(): Promise<DebloatInfo[]> {
   return invoke<DebloatInfo[]>("get_debloat");

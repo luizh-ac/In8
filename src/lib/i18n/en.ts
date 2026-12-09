@@ -203,6 +203,10 @@ export const en = {
     willApply: "Will apply",
     willRevert: "Will revert",
     selectCategory: "Select all",
+    defaultsTitle: "Default apps",
+    defaultsIntro:
+      "Windows only lets you choose default apps yourself, in Settings → Apps → Default apps.",
+    openDefaults: "Open Default apps",
   },
   debloat: {
     title: "Debloat",

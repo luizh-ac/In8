@@ -208,6 +208,10 @@ export const ptBR: Strings = {
     willApply: "Será aplicado",
     willRevert: "Será revertido",
     selectCategory: "Marcar todos",
+    defaultsTitle: "Apps padrão",
+    defaultsIntro:
+      "O Windows só deixa você mesmo escolher os apps padrão, em Configurações → Aplicativos → Aplicativos padrão.",
+    openDefaults: "Abrir Apps padrão",
   },
   debloat: {
     title: "Debloat",

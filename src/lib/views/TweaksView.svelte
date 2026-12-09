@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { store } from "../store.svelte";
+  import { message, store } from "../store.svelte";
+  import { openDefaultApps } from "../api";
   import { text, tweakCategoryLabels, tweakCategoryOrder } from "../strings.svelte";
   import type { TweakInfo } from "../types";
 
@@ -22,10 +23,21 @@
     return result;
   }
 
+  let defaultAppError = $state<string | null>(null);
+
   /** Selects every tweak in the category that isn't on yet, except alternatives (like icon sizes). */
   function selectGroup(tweaks: TweakInfo[]): void {
     for (const tweak of tweaks) {
       if (!tweak.applied && !tweak.group) store.tweakChoices.set(tweak.id, "apply");
+    }
+  }
+
+  async function openDefaults(): Promise<void> {
+    defaultAppError = null;
+    try {
+      await openDefaultApps();
+    } catch (error) {
+      defaultAppError = message(error);
     }
   }
 </script>
@@ -147,3 +159,22 @@
     </ul>
   </section>
 {/each}
+
+{#if store.isWindows}
+  <section class="mt-8">
+    <h3 class="text-sm font-semibold tracking-wide text-zinc-500 uppercase">{t.defaultsTitle}</h3>
+    <div class="mt-3 flex items-center gap-4 rounded-lg border border-zinc-200 px-4 py-3 dark:border-zinc-800">
+      <p class="min-w-0 flex-1 text-sm text-zinc-500">{t.defaultsIntro}</p>
+      <button
+        type="button"
+        onclick={openDefaults}
+        class="shrink-0 rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+      >
+        {t.openDefaults}
+      </button>
+    </div>
+    {#if defaultAppError}
+      <p class="mt-2 text-sm text-red-600 dark:text-red-400">{defaultAppError}</p>
+    {/if}
+  </section>
+{/if}

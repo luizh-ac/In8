@@ -11,6 +11,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::catalog::{App, Catalog};
 use crate::debloat::{self, DebloatCatalog, DebloatInfo};
+use crate::defaults;
 use crate::elevation::{self, Relaunch};
 use crate::error::{Error, Result};
 use crate::platform::{Os, PlatformInfo};
@@ -291,6 +292,12 @@ pub async fn get_tweaks(state: State<'_, AppState>) -> Result<Vec<TweakInfo>> {
     let platform = state.platform();
     let tweak_state = Arc::clone(&state.tweak_state);
     blocking(move || tweaks::list(&catalog, &platform, &tweak_state)).await
+}
+
+/// Opens Settings → Apps → Default apps.
+#[tauri::command]
+pub async fn open_default_apps() -> Result<()> {
+    blocking(defaults::open_settings).await?
 }
 
 /// Debloat items with whether they're installed. Empty outside Windows. Takes a few seconds.

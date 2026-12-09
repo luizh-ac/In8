@@ -1,6 +1,7 @@
 mod catalog;
 mod commands;
 mod debloat;
+mod defaults;
 mod elevation;
 mod error;
 mod exec;
@@ -130,6 +131,7 @@ pub fn run() {
             commands::import_backup,
             commands::get_tweaks,
             commands::get_debloat,
+            commands::open_default_apps,
             commands::get_postinstall,
             commands::get_settings,
             commands::save_settings,
