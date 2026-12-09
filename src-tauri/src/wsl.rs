@@ -195,9 +195,16 @@ fn details(name: &str) -> DistroDetails {
     let systemd = run(Cmd::new("ps").args(["-p", "1", "-o", "comm="]))
         .is_some_and(|comm| comm.trim() == "systemd");
     let apt = run(Cmd::new("test").args(["-x", "/usr/bin/apt-get"])).is_some();
+    // Ready means every step of the Docker Engine action took: the package, the user in the `docker`
+    // group (so `docker` works without sudo) and the service enabled. A half-done setup isn't ready, so
+    // the action can be run again to finish it.
     let docker = apt
+        && !user.is_empty()
         && exec::capture_stdout(&inside(name, false, apt::query_cmd(&["docker.io"])))
-            .is_some_and(|output| apt::parse_query(&output).iter().any(|p| p == "docker.io"));
+            .is_some_and(|output| apt::parse_query(&output).iter().any(|p| p == "docker.io"))
+        && run(Cmd::new("id").args(["-nG", user.as_str()]))
+            .is_some_and(|groups| has_group(&groups, "docker"))
+        && run(Cmd::new("systemctl").args(["is-enabled", "docker"])).is_some();
     DistroDetails {
         name: name.to_string(),
         os_name,
@@ -207,6 +214,11 @@ fn details(name: &str) -> DistroDetails {
         apt,
         docker,
     }
+}
+
+/// Whether `id -nG` output lists `group`.
+fn has_group(groups: &str, group: &str) -> bool {
+    groups.split_whitespace().any(|g| g == group)
 }
 
 pub fn online_distros() -> Vec<OnlineDistro> {
@@ -442,6 +454,14 @@ mod tests {
         );
         assert_eq!(cmd.input.as_deref(), Some("[boot]\n"));
         assert!(cmd.env.contains(&("WSL_UTF8".into(), "1".into())));
+    }
+
+    #[test]
+    fn finds_a_group_in_id_output() {
+        let groups = "ana adm sudo docker-users plugdev\n";
+        assert!(has_group(groups, "sudo"));
+        assert!(!has_group(groups, "docker"));
+        assert!(has_group("ana docker\n", "docker"));
     }
 
     #[test]
