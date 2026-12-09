@@ -104,6 +104,34 @@
     </span>
   </label>
 
+  <label class="flex items-start gap-3 px-4 py-4">
+    <input
+      type="checkbox"
+      checked={store.settings.hideUnavailable}
+      onchange={(event) => update({ hideUnavailable: event.currentTarget.checked })}
+      class="mt-1 accent-indigo-500"
+    />
+    <span>
+      <span class="block text-sm font-medium">{t.hideUnavailable}</span>
+      <span class="block text-xs text-zinc-500">{t.hideUnavailableHint}</span>
+    </span>
+  </label>
+
+  {#if store.isWindows}
+    <label class="flex items-start gap-3 px-4 py-4">
+      <input
+        type="checkbox"
+        checked={store.settings.noDesktopShortcuts}
+        onchange={(event) => update({ noDesktopShortcuts: event.currentTarget.checked })}
+        class="mt-1 accent-indigo-500"
+      />
+      <span>
+        <span class="block text-sm font-medium">{t.noDesktopShortcuts}</span>
+        <span class="block text-xs text-zinc-500">{t.noDesktopShortcutsHint}</span>
+      </span>
+    </label>
+  {/if}
+
   <label class="flex items-center gap-4 px-4 py-4">
     <span>
       <span class="block text-sm font-medium">{t.language}</span>

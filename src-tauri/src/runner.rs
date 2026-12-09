@@ -17,6 +17,7 @@ use crate::pm::{self, InstallAction, InstallOutcome, PmId, apt, github};
 use crate::postinstall::{self, PostInstallCatalog};
 use crate::resolve::{Resolution, resolve, resolve_wsl};
 use crate::root::RootSession;
+use crate::shortcuts::Snapshot;
 use crate::tweaks::{self, TweakCatalog, TweakJob, TweakState};
 use crate::wsl::{self, DistroDetails, WslAction};
 
@@ -496,6 +497,14 @@ enum RootState {
 
 /// Runs tasks one at a time, keeping what later tasks depend on: the root session and which tasks
 /// didn't finish (so the ones that need them are skipped).
+/// How a batch runs. Fixed when it's added to the queue.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RunOptions {
+    pub dry_run: bool,
+    /// Delete the desktop shortcuts Windows app installs create.
+    pub no_desktop_shortcuts: bool,
+}
+
 pub struct Executor {
     root: RootState,
     /// Labels of the tasks of the current batch that didn't finish, by task ID.
@@ -530,7 +539,7 @@ impl Executor {
     pub fn run_task(
         &mut self,
         task: &Task,
-        dry_run: bool,
+        options: RunOptions,
         emit: &mut impl FnMut(RunEvent),
     ) -> TaskStatus {
         emit(RunEvent::TaskStarted {
@@ -547,8 +556,18 @@ impl Executor {
                 line: format!("Skipped: \"{label}\" didn't finish."),
             });
             (TaskStatus::Skipped, None)
-        } else if dry_run {
+        } else if options.dry_run {
             (TaskStatus::Simulated, None)
+        } else if options.no_desktop_shortcuts && installs_on_windows(task) {
+            let before = Snapshot::of_desktops();
+            let result = execute(task, &mut self.root, emit);
+            before.remove_new(&mut |line| {
+                emit(RunEvent::Output {
+                    task_id: task.id.clone(),
+                    line,
+                })
+            });
+            result
         } else {
             execute(task, &mut self.root, emit)
         };
@@ -564,6 +583,11 @@ impl Executor {
     }
 }
 
+/// An app install on Windows itself (not in WSL), the kind that drops desktop shortcuts.
+fn installs_on_windows(task: &Task) -> bool {
+    matches!(task.kind, TaskKind::Install(PmId::Winget | PmId::Github))
+}
+
 impl TaskStatus {
     pub fn is_failure(self) -> bool {
         matches!(self, TaskStatus::Failed | TaskStatus::Skipped)
@@ -576,7 +600,11 @@ pub fn run(tasks: &[Task], dry_run: bool, mut emit: impl FnMut(RunEvent)) -> Run
     let (mut succeeded, mut failed) = (0, 0);
     let mut executor = Executor::new();
     for task in tasks {
-        if executor.run_task(task, dry_run, &mut emit).is_failure() {
+        let options = RunOptions {
+            dry_run,
+            ..RunOptions::default()
+        };
+        if executor.run_task(task, options, &mut emit).is_failure() {
             failed += 1;
         } else {
             succeeded += 1;

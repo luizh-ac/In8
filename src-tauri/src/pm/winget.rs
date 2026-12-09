@@ -9,6 +9,10 @@ use crate::exec::{self, Cmd};
 const ALREADY_INSTALLED: i32 = 0x8A15_0061_u32 as i32;
 /// APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE: returned by `install` when the package is already up to date.
 const NO_APPLICABLE_UPDATE: i32 = 0x8A15_002B_u32 as i32;
+/// APPINSTALLER_CLI_ERROR_INSTALL_REBOOT_REQUIRED_TO_FINISH: installed, Windows needs a restart.
+const RESTART_TO_FINISH: i32 = 0x8A15_0109_u32 as i32;
+/// APPINSTALLER_CLI_ERROR_INSTALL_DOWNGRADE: a newer version is already installed.
+const NEWER_INSTALLED: i32 = 0x8A15_010E_u32 as i32;
 
 pub fn is_available() -> bool {
     exec::capture(&Cmd::new("winget").arg("--version")).is_some()
@@ -44,8 +48,10 @@ pub fn install_cmd(package: &WingetPackage) -> Cmd {
 
 pub fn interpret_exit(code: Option<i32>) -> InstallOutcome {
     match code {
-        Some(0) => InstallOutcome::Installed,
-        Some(ALREADY_INSTALLED | NO_APPLICABLE_UPDATE) => InstallOutcome::AlreadyInstalled,
+        Some(0 | RESTART_TO_FINISH) => InstallOutcome::Installed,
+        Some(ALREADY_INSTALLED | NO_APPLICABLE_UPDATE | NEWER_INSTALLED) => {
+            InstallOutcome::AlreadyInstalled
+        }
         _ => InstallOutcome::Failed,
     }
 }
@@ -238,6 +244,14 @@ mod tests {
         );
         assert_eq!(
             interpret_exit(Some(-1978335189)),
+            InstallOutcome::AlreadyInstalled
+        );
+        assert_eq!(
+            interpret_exit(Some(0x8A15_0109_u32 as i32)),
+            InstallOutcome::Installed
+        );
+        assert_eq!(
+            interpret_exit(Some(0x8A15_010E_u32 as i32)),
             InstallOutcome::AlreadyInstalled
         );
         assert_eq!(interpret_exit(Some(1)), InstallOutcome::Failed);

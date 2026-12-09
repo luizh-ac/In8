@@ -8,7 +8,7 @@ use std::thread;
 
 use serde::Serialize;
 
-use crate::runner::{Executor, RunEvent, Task, TaskStatus};
+use crate::runner::{Executor, RunEvent, RunOptions, Task, TaskStatus};
 
 /// A task as the queue screen first shows it, before it runs.
 /// Mirrored in `src/lib/types.ts` (`QueuedTask`).
@@ -61,7 +61,7 @@ pub type Emit = Arc<dyn Fn(QueueEvent) + Send + Sync>;
 
 struct Queued {
     batch: u64,
-    dry_run: bool,
+    options: RunOptions,
     task: Task,
 }
 
@@ -97,13 +97,13 @@ impl Queue {
     }
 
     /// Adds a batch at the end of the queue and starts the worker if it was idle. Returns the batch number.
-    pub fn add(self: &Arc<Self>, tasks: Vec<Task>, dry_run: bool, emit: Emit) -> u64 {
+    pub fn add(self: &Arc<Self>, tasks: Vec<Task>, options: RunOptions, emit: Emit) -> u64 {
         let mut state = self.lock();
         state.last_batch += 1;
         let batch = state.last_batch;
         emit(QueueEvent::Added {
             batch,
-            dry_run,
+            dry_run: options.dry_run,
             tasks: tasks
                 .iter()
                 .map(|task| QueuedTask {
@@ -119,7 +119,7 @@ impl Queue {
         }
         state.pending.extend(tasks.into_iter().map(|task| Queued {
             batch,
-            dry_run,
+            options,
             task,
         }));
         if !state.busy {
@@ -185,7 +185,7 @@ impl Queue {
             };
             let batch = queued.batch;
             executor.select_batch(batch);
-            executor.run_task(&queued.task, queued.dry_run, &mut |event| {
+            executor.run_task(&queued.task, queued.options, &mut |event| {
                 emit(tag(batch, event));
             });
             let mut state = self.lock();
@@ -231,6 +231,11 @@ fn tag(batch: u64, event: RunEvent) -> QueueEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SIMULATE: RunOptions = RunOptions {
+        dry_run: true,
+        no_desktop_shortcuts: false,
+    };
     use crate::exec::Cmd;
     use crate::pm::InstallAction;
     use crate::runner::TaskKind;
@@ -289,7 +294,7 @@ mod tests {
         queue.lock().busy = true;
         let first = queue.add(
             vec![task("a", None), task("b", None)],
-            true,
+            SIMULATE,
             Arc::clone(&emit),
         );
         let second = queue.add(
@@ -298,7 +303,7 @@ mod tests {
                 task("install", Some("update")),
                 task("other", None),
             ],
-            true,
+            SIMULATE,
             Arc::clone(&emit),
         );
         assert!(queue.cancel(second, "update", &emit));
@@ -340,8 +345,8 @@ mod tests {
         let queue = Arc::new(Queue::new());
         let (emit, rx) = recorder();
         queue.lock().busy = true;
-        queue.add(vec![task("a", None)], true, Arc::clone(&emit));
-        let second = queue.add(vec![task("b", None)], true, Arc::clone(&emit));
+        queue.add(vec![task("a", None)], SIMULATE, Arc::clone(&emit));
+        let second = queue.add(vec![task("b", None)], SIMULATE, Arc::clone(&emit));
         assert!(queue.cancel(second, "b", &emit));
         let events: Vec<QueueEvent> = rx.try_iter().collect();
         assert!(
@@ -353,11 +358,11 @@ mod tests {
     fn a_task_that_started_cant_be_cancelled_and_the_queue_restarts_after_idle() {
         let queue = Arc::new(Queue::new());
         let (emit, rx) = recorder();
-        let batch = queue.add(vec![task("a", None)], true, Arc::clone(&emit));
+        let batch = queue.add(vec![task("a", None)], SIMULATE, Arc::clone(&emit));
         until_idle(&rx);
         assert!(!queue.cancel(batch, "a", &emit));
 
-        let again = queue.add(vec![task("a", None)], true, Arc::clone(&emit));
+        let again = queue.add(vec![task("a", None)], SIMULATE, Arc::clone(&emit));
         assert_eq!(finished(&until_idle(&rx)), [(again, "a".into())]);
     }
 
@@ -365,7 +370,7 @@ mod tests {
     fn an_empty_batch_finishes_at_once() {
         let queue = Arc::new(Queue::new());
         let (emit, rx) = recorder();
-        let batch = queue.add(Vec::new(), true, emit);
+        let batch = queue.add(Vec::new(), SIMULATE, emit);
         assert!(!queue.is_busy());
         let events: Vec<QueueEvent> = rx.try_iter().collect();
         assert!(

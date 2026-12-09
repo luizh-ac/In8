@@ -227,6 +227,10 @@ pub async fn enqueue_run(
     let debloat_catalog = Arc::clone(&state.debloat);
     let tweak_state = Arc::clone(&state.tweak_state);
     let post_catalog = Arc::clone(&state.postinstall);
+    let options = runner::RunOptions {
+        dry_run,
+        no_desktop_shortcuts: get_settings(state.clone()).no_desktop_shortcuts,
+    };
     let tasks = blocking(move || {
         let context = SystemContext {
             tweaks: &tweak_catalog,
@@ -243,7 +247,7 @@ pub async fn enqueue_run(
         )
     })
     .await??;
-    Ok(state.queue.add(tasks, dry_run, queue_emitter(app)))
+    Ok(state.queue.add(tasks, options, queue_emitter(app)))
 }
 
 /// Takes a task that hasn't started out of the queue (with what needs it). `false` if it already started.

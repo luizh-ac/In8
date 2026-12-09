@@ -4,13 +4,12 @@
   import { categoryLabels, categoryOrder, text } from "../strings.svelte";
 
   let query = $state("");
-  let hideUnavailable = $state(true);
 
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
     return store.catalog.filter(
       (app) =>
-        (!hideUnavailable ||
+        (!store.settings.hideUnavailable ||
           app.resolution.status === "available" ||
           app.wslResolution?.status === "available") &&
         (q === "" || `${app.name} ${app.description} ${app.id}`.toLowerCase().includes(q)),
@@ -24,24 +23,21 @@
   );
 </script>
 
-<div class="flex items-center gap-3">
+<!-- Three columns with equal sides keep the search box centered whatever the button says. -->
+<div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
   <h2 class="text-xl font-semibold">{text.apps.title}</h2>
   <input
     type="search"
     bind:value={query}
     placeholder={text.apps.searchPlaceholder}
     aria-label={text.apps.searchPlaceholder}
-    class="ml-auto w-64 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
+    class="w-80 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-900"
   />
-  <label class="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-    <input type="checkbox" bind:checked={hideUnavailable} class="accent-indigo-500" />
-    {text.apps.hideUnavailable}
-  </label>
   <button
     type="button"
     onclick={() => store.refreshInstalled()}
     disabled={store.checkingInstalled}
-    class="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-800"
+    class="justify-self-end rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-800"
   >
     {store.checkingInstalled ? text.apps.checkingInstalled : text.apps.checkInstalled}
   </button>

@@ -23,6 +23,10 @@ pub struct Settings {
     pub wsl_distro: Option<String>,
     /// Linux: install from the distro's packages before Flatpak when an app has both.
     pub linux_prefer_native: bool,
+    /// Apps that can't be installed on this system are left out of the Apps screen.
+    pub hide_unavailable: bool,
+    /// Windows: delete the desktop shortcuts an app install creates.
+    pub no_desktop_shortcuts: bool,
 }
 
 impl Default for Settings {
@@ -34,6 +38,8 @@ impl Default for Settings {
             language: Language::System,
             wsl_distro: None,
             linux_prefer_native: false,
+            hide_unavailable: true,
+            no_desktop_shortcuts: false,
         }
     }
 }
@@ -134,6 +140,8 @@ mod tests {
         let loaded = store.load();
         assert!(loaded.always_admin);
         assert!(loaded.dry_run_by_default);
+        assert!(loaded.hide_unavailable);
+        assert!(!loaded.no_desktop_shortcuts);
     }
 
     #[test]
@@ -146,6 +154,8 @@ mod tests {
             language: Language::PtBr,
             wsl_distro: Some("Ubuntu-24.04".into()),
             linux_prefer_native: true,
+            hide_unavailable: false,
+            no_desktop_shortcuts: true,
         };
         assert_eq!(store.save(&settings).unwrap(), settings);
         assert_eq!(store.load(), settings);

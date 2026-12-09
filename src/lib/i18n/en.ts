@@ -64,7 +64,6 @@ export const en = {
     title: "Apps",
     searchPlaceholder: "Search apps",
     targetFor: (name: string) => `Install target for ${name}`,
-    hideUnavailable: "Hide unavailable",
     checkInstalled: "Check installed",
     checkingInstalled: "Checking installed apps…",
     installed: "Installed",
@@ -283,6 +282,11 @@ export const en = {
     wslDistro: "WSL distro",
     wslDistroHint: "In8 remembers the distro you pick in the WSL screen.",
     wslDistroDefault: "Windows default",
+    hideUnavailable: "Hide unavailable apps",
+    hideUnavailableHint: "Leave apps that can't be installed on this system out of the Apps screen.",
+    noDesktopShortcuts: "Don't keep desktop shortcuts",
+    noDesktopShortcutsHint:
+      "Delete the shortcuts an app install puts on the desktop. Shortcuts that were already there stay.",
     preferNative: "Prefer distro packages",
     preferNativeHint:
       "When an app comes both from Flathub and from your distro (apt, dnf or pacman), use the distro's package. Distro packages ask for your password once per run.",
@@ -325,6 +329,27 @@ export const en = {
     repairWinget: "Repair winget",
     askPassword: "Some items install from your distro, so In8 asks for your password once when they start.",
   },
+  /** winget's exit codes (checked with `winget error <code>`), by code in hex. */
+  wingetErrors: {
+    "8A150008": "The installer couldn't be downloaded. Check your internet connection and try again.",
+    "8A150010": "This app has no installer for this version of Windows or this processor.",
+    "8A150011":
+      "The app's installer changed since winget's catalog was last updated, so winget refused it. This usually fixes itself within a day: try again later.",
+    "8A150014": "winget didn't find this app. Its catalog may be out of date: try again later.",
+    "8A150101": "The app is running. Close it and try again.",
+    "8A150102": "Another installation is in progress. Try again when it finishes.",
+    "8A150103": "Some of the app's files are in use. Close the app and try again.",
+    "8A150104": "The app needs something that isn't installed on this PC.",
+    "8A150105": "The disk is full. Free up some space and try again.",
+    "8A150107": "The installer needs an internet connection.",
+    "8A150109": "Restart the PC to finish the installation.",
+    "8A15010A": "Windows needs a restart before this app can install. Restart and try again.",
+    "8A15010C": "The installation was cancelled.",
+    "8A15010E": "A newer version of this app is already installed.",
+    "8A15010F": "Your organization's policies block this installation.",
+    "8A150111": "The app is in use by another app. Close it and try again.",
+    "8A150113": "This app doesn't support this version of Windows.",
+  } as Record<string, string>,
   queue: {
     title: "Queue",
     empty: "Nothing in the queue. Pick apps, tweaks or anything else, then review and run.",

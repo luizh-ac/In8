@@ -265,6 +265,10 @@ export interface Settings {
   wslDistro: string | null;
   /** Linux: install from the distro's packages before Flatpak. */
   linuxPreferNative: boolean;
+  /** Leave apps that can't be installed here out of the Apps screen. */
+  hideUnavailable: boolean;
+  /** Windows: delete the desktop shortcuts an app install creates. */
+  noDesktopShortcuts: boolean;
 }
 
 // update.rs

@@ -89,3 +89,9 @@ export function wslActionLabel(action: WslAction): string {
       return labels[action.kind];
   }
 }
+
+/** What a failed task's exit code means, when it's one of winget's known errors. */
+export function failureReason(exitCode: number | null): string | null {
+  if (exitCode === null) return null;
+  return text.wingetErrors[(exitCode >>> 0).toString(16).toUpperCase()] ?? null;
+}

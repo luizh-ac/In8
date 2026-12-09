@@ -1,7 +1,7 @@
 <script lang="ts">
   import { SvelteSet } from "svelte/reactivity";
   import { store, type QueueBatch, type QueueTask } from "../store.svelte";
-  import { taskStatusLabels, text } from "../strings.svelte";
+  import { failureReason, taskStatusLabels, text } from "../strings.svelte";
 
   /** Open logs, as "batch:task". */
   const expanded = new SvelteSet<string>();
@@ -134,6 +134,16 @@
               </button>
             {/if}
           </div>
+          {#if failureReason(task.exitCode)}
+            <!-- Also after a success: "restart to finish" still installs the app. -->
+            <p
+              class="mt-1 text-sm {task.status === 'failed'
+                ? 'text-red-600 dark:text-red-400'
+                : 'text-amber-600 dark:text-amber-400'}"
+            >
+              {failureReason(task.exitCode)}
+            </p>
+          {/if}
           <code class="mt-2 block font-mono text-xs break-all text-zinc-500">{task.command}</code>
           {#if open && task.status !== "pending" && task.status !== "cancelled"}
             <pre

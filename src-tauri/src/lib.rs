@@ -15,6 +15,7 @@ mod resolve;
 mod root;
 mod runner;
 mod settings;
+mod shortcuts;
 mod tweaks;
 mod update;
 mod wsl;

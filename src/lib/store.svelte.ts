@@ -106,6 +106,8 @@ const DEFAULT_SETTINGS: Settings = {
   language: "system",
   wslDistro: null,
   linuxPreferNative: false,
+  hideUnavailable: true,
+  noDesktopShortcuts: false,
 };
 
 export function message(error: unknown): string {
