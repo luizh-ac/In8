@@ -229,10 +229,15 @@ export interface DebloatItem {
   level: "safe" | "advanced";
   appx?: string[];
   winget?: string;
+  /** A Windows capability (optional feature); removing it needs administrator rights. */
+  capability?: string;
+  /** The servicing package In8 checks to know whether the capability is installed. */
+  cbs?: string;
 }
 
 export interface DebloatInfo extends DebloatItem {
   installed: boolean;
+  requiresAdmin: boolean;
 }
 
 // settings.rs

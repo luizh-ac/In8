@@ -27,7 +27,12 @@
             class="mt-1 accent-indigo-500"
           />
           <span class="min-w-0">
-            <span class="block text-sm font-medium">{item.name}</span>
+            <span class="block text-sm font-medium">
+              {item.name}
+              {#if item.requiresAdmin}
+                <span class="ml-1 text-xs font-normal text-amber-600 dark:text-amber-400">{text.tweaks.admin}</span>
+              {/if}
+            </span>
             <span class="block text-sm text-zinc-500">{item.description}</span>
           </span>
         </label>

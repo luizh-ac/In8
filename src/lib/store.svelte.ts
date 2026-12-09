@@ -237,7 +237,10 @@ class AppStore {
 
   /** A selected tweak writes to HKLM and In8 isn't elevated (Windows only). */
   needsAdmin = $derived(
-    this.admin.canElevate && !this.admin.elevated && this.selectedTweaks.some((tweak) => tweak.requiresAdmin),
+    this.admin.canElevate &&
+      !this.admin.elevated &&
+      (this.selectedTweaks.some((tweak) => tweak.requiresAdmin) ||
+        this.selectedDebloat.some((item) => item.requiresAdmin)),
   );
 
   targetOf(app: CatalogApp): Target {

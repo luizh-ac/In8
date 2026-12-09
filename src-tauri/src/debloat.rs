@@ -20,6 +20,14 @@ foreach ($name in $env:IN8_APPX.Split(';')) { \
 foreach ($package in @(Get-AppxPackage -Name $name)) { \
 Write-Output \"Removing $($package.PackageFullName)\"; Remove-AppxPackage -Package $package.PackageFullName } }";
 
+/// Removes the installed Windows capabilities whose names start with a name in `IN8_CAPABILITY`
+/// (`;`-separated; versions differ between Windows builds). Needs administrator rights.
+const REMOVE_CAPABILITY_SCRIPT: &str = "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; \
+foreach ($name in $env:IN8_CAPABILITY.Split(';')) { \
+foreach ($capability in @(Get-WindowsCapability -Online -Name \"$name~*\" | Where-Object State -eq 'Installed')) { \
+Write-Output \"Removing $($capability.Name)\"; $result = Remove-WindowsCapability -Online -Name $capability.Name; \
+if ($result.RestartNeeded) { Write-Output 'Restart Windows to finish the removal.' } } }";
+
 const LIST_APPX_SCRIPT: &str =
     "$ProgressPreference = 'SilentlyContinue'; Get-AppxPackage | ForEach-Object { $_.Name }";
 
@@ -44,6 +52,18 @@ pub struct DebloatItem {
     /// A winget package to uninstall (for apps that aren't Appx, like OneDrive).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub winget: Option<String>,
+    /// A Windows capability (optional feature), without the `~~~~version` part. Needs administrator rights.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capability: Option<String>,
+    /// The servicing package that is installed while the capability is (read without administrator rights).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cbs: Option<String>,
+}
+
+impl DebloatItem {
+    pub fn requires_admin(&self) -> bool {
+        self.capability.is_some()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -62,6 +82,7 @@ pub struct DebloatInfo {
     #[serde(flatten)]
     pub item: DebloatItem,
     pub installed: bool,
+    pub requires_admin: bool,
 }
 
 fn is_appx_name(name: &str) -> bool {
@@ -94,8 +115,23 @@ impl DebloatCatalog {
             if !seen.insert(item.id.as_str()) {
                 return Err(invalid("duplicate id"));
             }
-            if item.appx.is_empty() == item.winget.is_none() {
-                return Err(invalid("needs either appx or winget"));
+            let kinds = usize::from(!item.appx.is_empty())
+                + usize::from(item.winget.is_some())
+                + usize::from(item.capability.is_some());
+            if kinds != 1 {
+                return Err(invalid("needs exactly one of appx, winget or capability"));
+            }
+            if item.capability.is_some() != item.cbs.is_some() {
+                return Err(invalid("a capability needs its cbs package, and only it"));
+            }
+            if ![&item.capability, &item.cbs]
+                .into_iter()
+                .flatten()
+                .all(|name| is_appx_name(name))
+            {
+                return Err(invalid(
+                    "capability and cbs names use letters, digits, dots, dashes and underscores",
+                ));
             }
             if !item.appx.iter().all(|name| is_appx_name(name)) {
                 return Err(invalid(
@@ -132,14 +168,24 @@ pub fn list(catalog: &DebloatCatalog, platform: &PlatformInfo) -> Result<Vec<Deb
             .map(|id| id.to_lowercase())
             .collect()
     };
+    let cbs = if catalog.items.iter().any(|item| item.cbs.is_some()) {
+        installed_cbs_packages()
+    } else {
+        HashSet::new()
+    };
     Ok(catalog
         .items
         .iter()
         .map(|item| DebloatInfo {
+            requires_admin: item.requires_admin(),
             installed: item
-                .appx
-                .iter()
-                .any(|name| appx.contains(&name.to_lowercase()))
+                .cbs
+                .as_ref()
+                .is_some_and(|name| cbs.contains(&name.to_lowercase()))
+                || item
+                    .appx
+                    .iter()
+                    .any(|name| appx.contains(&name.to_lowercase()))
                 || item
                     .winget
                     .as_ref()
@@ -149,12 +195,47 @@ pub fn list(catalog: &DebloatCatalog, platform: &PlatformInfo) -> Result<Vec<Deb
         .collect())
 }
 
+/// Names (lowercase, without `~version`) of the servicing packages installed now. Windows keeps
+/// superseded versions around in other states, so only `CurrentState` 112 (installed) counts.
+#[cfg(windows)]
+fn installed_cbs_packages() -> HashSet<String> {
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
+    const PACKAGES: &str =
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages";
+    const INSTALLED: u32 = 112;
+    let Ok(packages) =
+        RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(PACKAGES, KEY_READ)
+    else {
+        return HashSet::new();
+    };
+    packages
+        .enum_keys()
+        .flatten()
+        .filter(|key| {
+            packages
+                .open_subkey_with_flags(key, KEY_READ)
+                .and_then(|package| package.get_value::<u32, _>("CurrentState"))
+                .is_ok_and(|state| state == INSTALLED)
+        })
+        .filter_map(|key| key.split('~').next().map(str::to_lowercase))
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn installed_cbs_packages() -> HashSet<String> {
+    HashSet::new()
+}
+
 fn powershell(script: &str) -> Cmd {
     Cmd::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script])
 }
 
 /// The command that removes an item for the current user.
 pub fn remove_cmd(item: &DebloatItem) -> Cmd {
+    if let Some(capability) = &item.capability {
+        return powershell(REMOVE_CAPABILITY_SCRIPT).env("IN8_CAPABILITY", capability.as_str());
+    }
     match &item.winget {
         Some(id) => Cmd::new("winget").args([
             "uninstall",
@@ -198,6 +279,19 @@ mod tests {
         );
         let onedrive = remove_cmd(catalog.get("onedrive").unwrap());
         assert_eq!(onedrive.program, "winget");
+        let recorder = remove_cmd(catalog.get("steps-recorder").unwrap());
+        assert_eq!(
+            recorder.args.last().map(String::as_str),
+            Some(REMOVE_CAPABILITY_SCRIPT)
+        );
+        assert_eq!(
+            recorder.env,
+            [(
+                "IN8_CAPABILITY".to_string(),
+                "App.StepsRecorder".to_string()
+            )]
+        );
+        assert!(catalog.get("steps-recorder").unwrap().requires_admin());
     }
 
     /// Reads this machine (nothing changes): which debloat items are installed and which tweaks are applied.
@@ -224,5 +318,8 @@ mod tests {
         let both = r#"{ "version": 1, "items": [ { "id": "x", "name": "X", "description": "",
             "level": "safe" } ] }"#;
         assert!(DebloatCatalog::parse(both).is_err());
+        let no_cbs = r#"{ "version": 1, "items": [ { "id": "x", "name": "X", "description": "",
+            "level": "safe", "capability": "App.StepsRecorder" } ] }"#;
+        assert!(DebloatCatalog::parse(no_cbs).is_err());
     }
 }

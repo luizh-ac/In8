@@ -211,7 +211,7 @@ export const ptBR: Strings = {
   debloat: {
     title: "Debloat",
     intro:
-      "Remove apps que vêm com o Windows, só para o seu usuário. Eles podem voltar pela Microsoft Store se você quiser, mas o In8 não desfaz uma remoção.",
+      "Remove apps e recursos que vêm com o Windows. Apps saem só para o seu usuário e podem voltar pela Microsoft Store; recursos do Windows saem do PC inteiro e precisam de administrador. O In8 não desfaz uma remoção.",
     checking: "Verificando apps instalados…",
     checkAgain: "Verificar de novo",
     safe: "Seguros para remover",
@@ -221,6 +221,7 @@ export const ptBR: Strings = {
       count === 1 ? "1 item não está instalado aqui." : `${count} itens não estão instalados aqui.`,
     nothing: "Nada da lista está instalado. Já está limpo.",
     selectSafe: "Marcar todos os seguros",
+    feature: "Recurso do Windows",
   },
   postinstall: {
     title: "Pós-instalação",
@@ -315,7 +316,7 @@ export const ptBR: Strings = {
     addSimulation: "Adicionar simulação à fila",
     queueBusy: "Já tem algo rodando; isto entra no fim da fila.",
     needsAdmin:
-      "Alguns ajustes precisam de direitos de administrador. Reinicie o In8 como administrador para aplicá-los; sua seleção vai junto.",
+      "Alguns itens precisam de direitos de administrador. Reinicie o In8 como administrador para executá-los; sua seleção vai junto.",
     restartAsAdmin: "Reiniciar como administrador",
     adminDeclined: "O pedido de administrador foi recusado.",
     confirmAdvanced: (names: string[]) =>

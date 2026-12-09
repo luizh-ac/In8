@@ -16,6 +16,14 @@
     { "id": "office-hub", "name": "Microsoft 365 (Office) app", "description": "Launcher for Office web apps and offers.", "level": "safe", "appx": ["Microsoft.MicrosoftOfficeHub"] },
     { "id": "cortana", "name": "Cortana", "description": "Discontinued assistant.", "level": "safe", "appx": ["Microsoft.549981C3F5F10"] },
     { "id": "dev-home", "name": "Dev Home", "description": "Discontinued developer dashboard.", "level": "safe", "appx": ["Microsoft.Windows.DevHome"] },
+    { "id": "phone-link", "name": "Phone Link", "description": "Links an Android phone or iPhone to the PC.", "level": "safe", "appx": ["Microsoft.YourPhone"] },
+    { "id": "linkedin", "name": "LinkedIn", "description": "LinkedIn app; the website works the same.", "level": "safe", "appx": ["7EE7776C.LinkedInforWindows"] },
+    { "id": "quick-assist", "name": "Quick Assist", "description": "Remote help between two PCs. Back from the Microsoft Store when needed.", "level": "safe", "appx": ["MicrosoftCorporationII.QuickAssist"] },
+    { "id": "sound-recorder", "name": "Sound Recorder", "description": "Voice recording app.", "level": "safe", "appx": ["Microsoft.WindowsSoundRecorder"] },
+    { "id": "widgets", "name": "Widgets", "description": "The Widgets board with news and weather. Hide its taskbar button in Tweaks instead to keep it.", "level": "safe", "appx": ["MicrosoftWindows.Client.WebExperience"] },
+    { "id": "steps-recorder", "name": "Steps Recorder", "description": "Discontinued tool that records clicks for bug reports.", "level": "safe", "capability": "App.StepsRecorder", "cbs": "Microsoft-Windows-StepsRecorder-Package" },
+    { "id": "media-player-legacy", "name": "Windows Media Player Legacy", "description": "The old Windows Media Player. The new Media Player stays.", "level": "safe", "capability": "Media.WindowsMediaPlayer", "cbs": "Microsoft-Windows-MediaPlayer-Package" },
+    { "id": "powershell-ise", "name": "PowerShell ISE", "description": "Old PowerShell editor; PowerShell itself stays.", "level": "safe", "capability": "Microsoft.Windows.PowerShell.ISE", "cbs": "Microsoft-Windows-PowerShell-ISE-FOD-Package" },
     {
       "id": "xbox",
       "name": "Xbox apps",
@@ -49,6 +57,21 @@
       "description": "The Outlook app that comes with Windows and the old Mail and Calendar.",
       "level": "advanced",
       "appx": ["Microsoft.OutlookForWindows", "microsoft.windowscommunicationsapps"]
+    },
+    {
+      "id": "teams",
+      "name": "Microsoft Teams",
+      "description": "Teams for home and for work or school (one app). Keep it if your job or school uses Teams.",
+      "level": "advanced",
+      "appx": ["MSTeams"]
+    },
+    {
+      "id": "ie-mode",
+      "name": "Internet Explorer mode",
+      "description": "Lets Edge open old sites in Internet Explorer mode, which some company and government sites still need.",
+      "level": "advanced",
+      "capability": "Browser.InternetExplorer",
+      "cbs": "Microsoft-Windows-InternetExplorer-Optional-Package"
     }
   ]
 }

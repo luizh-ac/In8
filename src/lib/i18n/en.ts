@@ -206,7 +206,7 @@ export const en = {
   debloat: {
     title: "Debloat",
     intro:
-      "Remove apps that come with Windows, for your user only. They can come back from the Microsoft Store if you want them later, but In8 can't undo a removal.",
+      "Remove apps and features that come with Windows. Apps go for your user only and can come back from the Microsoft Store; Windows features go for the whole PC and need administrator rights. In8 can't undo a removal.",
     checking: "Checking installed apps…",
     checkAgain: "Check again",
     safe: "Safe to remove",
@@ -216,6 +216,7 @@ export const en = {
       count === 1 ? "1 item isn't installed here." : `${count} items aren't installed here.`,
     nothing: "Nothing from the list is installed. Already clean.",
     selectSafe: "Select all safe",
+    feature: "Windows feature",
   },
   postinstall: {
     title: "Post-install",
@@ -308,7 +309,7 @@ export const en = {
     addToQueue: "Add to queue",
     addSimulation: "Add simulation to queue",
     queueBusy: "Something is already running; this goes to the end of the queue.",
-    needsAdmin: "Some tweaks need administrator rights. Restart In8 as administrator to apply them; your selection comes along.",
+    needsAdmin: "Some items need administrator rights. Restart In8 as administrator to run them; your selection comes along.",
     restartAsAdmin: "Restart as administrator",
     adminDeclined: "The administrator prompt was declined.",
     confirmAdvanced: (names: string[]) =>

@@ -209,6 +209,16 @@
       ]
     },
     {
+      "id": "no-recall",
+      "os": "windows",
+      "category": "privacy",
+      "name": "No Recall snapshots",
+      "description": "Recall (on Copilot+ PCs) doesn't save snapshots of your screen.",
+      "actions": [
+        { "type": "registry", "hive": "HKLM", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "value": "DisableAIDataAnalysis", "data": { "dword": 1 } }
+      ]
+    },
+    {
       "id": "game-mode",
       "os": "windows",
       "category": "performance",
