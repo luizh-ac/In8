@@ -147,16 +147,23 @@ export interface RunRequest {
 // runner.rs ("done": a setup step or tweak finished; "removed": a debloat item was uninstalled)
 export type TaskStatus = "succeeded" | "done" | "removed" | "alreadyInstalled" | "failed" | "skipped" | "simulated";
 
-export type RunEvent =
-  | { event: "taskStarted"; taskId: string; label: string; command: string }
-  | { event: "output"; taskId: string; line: string }
-  | { event: "taskFinished"; taskId: string; status: TaskStatus; exitCode: number | null }
-  | { event: "done"; succeeded: number; failed: number };
-
-export interface RunSummary {
-  succeeded: number;
-  failed: number;
+// queue.rs
+/** A task as the queue first shows it, before it runs. */
+export interface QueuedTask {
+  taskId: string;
+  label: string;
+  command: string;
 }
+
+/** Sent as the `queue` event. Task IDs are unique only within a batch. */
+export type QueueEvent =
+  | { event: "added"; batch: number; dryRun: boolean; tasks: QueuedTask[] }
+  | { event: "taskStarted"; batch: number; taskId: string; command: string }
+  | { event: "output"; batch: number; taskId: string; line: string }
+  | { event: "taskFinished"; batch: number; taskId: string; status: TaskStatus; exitCode: number | null }
+  | { event: "cancelled"; batch: number; taskIds: string[] }
+  | { event: "batchFinished"; batch: number }
+  | { event: "idle" };
 
 // profiles.rs
 export interface Profile {

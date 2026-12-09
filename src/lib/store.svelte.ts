@@ -19,7 +19,9 @@ import {
   restartAsAdmin,
   saveProfile,
   saveSettings,
-  startRun,
+  cancelQueued,
+  enqueueRun,
+  onQueueEvent,
   takePendingSelection,
 } from "./api";
 import { setLanguage, systemLanguage, wslActionLabel } from "./strings.svelte";
@@ -33,9 +35,8 @@ import type {
   Profile,
   ProfileEntry,
   Resolution,
-  RunEvent,
+  QueueEvent,
   RunRequest,
-  RunSummary,
   Settings,
   Target,
   TaskStatus,
@@ -54,6 +55,8 @@ export type View =
   | "tweaks"
   | "postinstall"
   | "settings"
+  | "queue"
+  /** Reviewing the selection before adding it to the queue. */
   | "run";
 
 /** WSL actions that are simple on/off choices (installing a distro also needs a name). */
@@ -61,13 +64,22 @@ export type WslToggle = "installWsl" | "enableSystemd" | "dockerEngine" | "vscod
 
 export type TweakChoice = "apply" | "revert";
 
-export interface TaskState {
+export interface QueueTask {
   id: string;
   label: string;
   command: string;
-  status: TaskStatus | "running";
+  status: TaskStatus | "pending" | "running" | "cancelled";
   exitCode: number | null;
   lines: string[];
+}
+
+/** One "Run" or "Simulate": its tasks run in order, after the batches added before it. */
+export interface QueueBatch {
+  id: number;
+  dryRun: boolean;
+  /** Nothing of it is left to run. */
+  finished: boolean;
+  tasks: QueueTask[];
 }
 
 /** What applying a profile or an imported selection did. */
@@ -180,12 +192,25 @@ class AppStore {
   upToDate = $state(false);
 
   dryRun = $state(true);
-  running = $state(false);
-  tasks = $state<TaskState[]>([]);
-  summary = $state<RunSummary | null>(null);
-  runError = $state<string | null>(null);
+  batches = $state<QueueBatch[]>([]);
+  /** Planning the selection into the queue. */
+  enqueuing = $state(false);
+  enqueueError = $state<string | null>(null);
+  /** A real run went into the queue: refresh installed apps and the rest once it empties. */
+  private refreshWhenIdle = false;
+  private managersChanged = false;
 
   isWindows = $derived(this.platform?.os === "windows");
+  /** Something is running or waiting in the queue. */
+  busy = $derived(this.batches.some((batch) => !batch.finished));
+  /** Tasks still to run or running, for the sidebar. */
+  tasksLeft = $derived(
+    this.batches.reduce(
+      (count, batch) =>
+        count + batch.tasks.filter((task) => task.status === "pending" || task.status === "running").length,
+      0,
+    ),
+  );
   selectedApps = $derived(this.catalog.filter((app) => this.selected.has(app.id)));
   selectedTweaks = $derived(this.tweaks.filter((tweak) => this.tweakChoices.has(tweak.id)));
   selectedDebloat = $derived(this.debloatItems.filter((item) => this.debloatSelected.has(item.id)));
@@ -232,6 +257,7 @@ class AppStore {
   }
 
   async load(): Promise<void> {
+    void onQueueEvent((event) => this.onQueueEvent(event));
     try {
       const [platform, catalog, settings, admin] = await Promise.all([
         getPlatform(),
@@ -498,11 +524,6 @@ class AppStore {
     this.repairWinget = false;
   }
 
-  resetRun(): void {
-    this.tasks = [];
-    this.summary = null;
-    this.runError = null;
-  }
 
   /** The current selection, in the shape runs, profiles and backups use. */
   currentSelection(): RunRequest {
@@ -736,7 +757,7 @@ class AppStore {
 
   /** Downloads and installs the update; In8 restarts when it's done. */
   async installUpdate(): Promise<void> {
-    if (this.installingUpdate || this.running) return;
+    if (this.installingUpdate || this.busy) return;
     this.installingUpdate = true;
     this.updateError = null;
     try {
@@ -753,65 +774,112 @@ class AppStore {
     return restartAsAdmin(this.currentSelection());
   }
 
-  async run(): Promise<void> {
-    if (this.running || this.selectionCount === 0) return;
+  /** Plans the selection into the end of the queue. A real run clears the selection. */
+  async enqueue(): Promise<boolean> {
+    if (this.enqueuing || this.selectionCount === 0) return false;
     const dryRun = this.dryRun;
     const request = this.currentSelection();
-    const managersChanged = request.setupFlatpak || request.repairWinget;
-    // A real run starts from a clean slate; a simulation keeps the selection to run it for real next.
-    if (!dryRun) this.clearSelection();
-    this.resetRun();
-    this.running = true;
+    this.enqueuing = true;
+    this.enqueueError = null;
     try {
-      this.summary = await startRun(request, dryRun, (event) => this.onEvent(event));
+      await enqueueRun(request, dryRun);
     } catch (error) {
-      this.runError = message(error);
-      // Rejected before anything ran (e.g. an app became unavailable): give the selection back.
-      if (!dryRun && this.tasks.length === 0) this.restoreSelection(request);
+      this.enqueueError = message(error);
+      return false;
     } finally {
-      this.running = false;
+      this.enqueuing = false;
     }
+    // A simulation keeps the selection, to run it for real next.
     if (!dryRun) {
-      // A run can add Flatpak, winget or the distro's packages; detect managers again first.
-      if (this.platform?.os === "linux" || managersChanged) await this.reloadPlatform().catch(() => {});
-      await Promise.all([
-        this.refreshInstalled(),
-        this.refreshWsl().then(() => this.refreshPostinstall()),
-        this.refreshTweaks(),
-        this.refreshDebloat(),
-      ]);
+      this.clearSelection();
+      this.refreshWhenIdle = true;
+      this.managersChanged ||= request.setupFlatpak || request.repairWinget;
     }
+    return true;
   }
 
-  private onEvent(event: RunEvent): void {
+  async cancelQueued(batch: number, taskId: string): Promise<void> {
+    await cancelQueued(batch, taskId).catch(() => false);
+  }
+
+  /** Forgets the batches that finished. */
+  clearFinished(): void {
+    this.batches = this.batches.filter((batch) => !batch.finished);
+  }
+
+  private findTask(batchId: number, taskId: string): QueueTask | undefined {
+    return this.batches.find((batch) => batch.id === batchId)?.tasks.find((task) => task.id === taskId);
+  }
+
+  private onQueueEvent(event: QueueEvent): void {
     switch (event.event) {
-      case "taskStarted":
-        this.tasks.push({
-          id: event.taskId,
-          label: event.label,
-          command: event.command,
-          status: "running",
-          exitCode: null,
-          lines: [],
+      case "added":
+        this.batches.push({
+          id: event.batch,
+          dryRun: event.dryRun,
+          finished: false,
+          tasks: event.tasks.map((task) => ({
+            id: task.taskId,
+            label: task.label,
+            command: task.command,
+            status: "pending",
+            exitCode: null,
+            lines: [],
+          })),
         });
         break;
+      case "taskStarted": {
+        const task = this.findTask(event.batch, event.taskId);
+        if (!task) break;
+        task.status = "running";
+        task.command = event.command;
+        break;
+      }
       case "output": {
-        const task = this.tasks.find((t) => t.id === event.taskId);
+        const task = this.findTask(event.batch, event.taskId);
         if (!task) break;
         task.lines.push(event.line);
         if (task.lines.length > MAX_LINES_PER_TASK) task.lines.shift();
         break;
       }
       case "taskFinished": {
-        const task = this.tasks.find((t) => t.id === event.taskId);
+        const task = this.findTask(event.batch, event.taskId);
         if (!task) break;
         task.status = event.status;
         task.exitCode = event.exitCode;
         break;
       }
-      case "done":
+      case "cancelled":
+        for (const taskId of event.taskIds) {
+          const task = this.findTask(event.batch, taskId);
+          if (task) task.status = "cancelled";
+        }
+        break;
+      case "batchFinished": {
+        const batch = this.batches.find((b) => b.id === event.batch);
+        if (batch) batch.finished = true;
+        break;
+      }
+      case "idle":
+        void this.refreshAfterRuns();
         break;
     }
+  }
+
+  /** After real runs: installs, removals and tweaks changed what's on the machine. */
+  private async refreshAfterRuns(): Promise<void> {
+    if (!this.refreshWhenIdle) return;
+    this.refreshWhenIdle = false;
+    const managersChanged = this.managersChanged;
+    this.managersChanged = false;
+    // A run can add Flatpak, winget or the distro's packages; detect managers again first.
+    if (this.platform?.os === "linux" || managersChanged) await this.reloadPlatform().catch(() => {});
+    await Promise.all([
+      this.refreshInstalled(),
+      this.refreshWsl().then(() => this.refreshPostinstall()),
+      this.refreshTweaks(),
+      this.refreshDebloat(),
+    ]);
   }
 }
 

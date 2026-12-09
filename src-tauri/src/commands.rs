@@ -3,12 +3,10 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
 use serde::Serialize;
-use tauri::ipc::Channel;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::catalog::{App, Catalog};
@@ -19,8 +17,9 @@ use crate::platform::{Os, PlatformInfo};
 use crate::pm::{self, PmId, apt};
 use crate::postinstall::{self, PostInstallCatalog, PostInstallState, PostTask};
 use crate::profiles::{self, ImportResult, Profile, ProfileEntry, UserProfiles};
+use crate::queue::{self, Queue, QueueEvent};
 use crate::resolve::{Resolution, resolve, resolve_wsl};
-use crate::runner::{self, RunEvent, RunRequest, RunSummary, SystemContext};
+use crate::runner::{self, RunRequest, SystemContext};
 use crate::settings::{Settings, SettingsStore};
 use crate::tweaks::{self, TweakCatalog, TweakInfo, TweakState};
 use crate::update::{self, UpdateInfo};
@@ -30,7 +29,7 @@ pub struct AppState {
     pub catalog: Arc<Catalog>,
     /// Re-detected after runs on Linux (installing Flatpak adds a manager) and when settings change.
     pub platform: RwLock<Arc<PlatformInfo>>,
-    pub running: Arc<AtomicBool>,
+    pub queue: Arc<Queue>,
     /// The WSL distro In8 works with, from the last `get_wsl_status`.
     pub wsl: RwLock<Option<DistroDetails>>,
     pub profiles: Arc<ProfileState>,
@@ -211,17 +210,15 @@ pub async fn get_installed(state: State<'_, AppState>) -> Result<Vec<String>> {
     blocking(move || installed_app_ids(&catalog, &platform)).await?
 }
 
+/// Plans a run and adds it to the end of the queue; progress arrives as `queue` events.
+/// Returns the batch number. Planning reads the distro, so it runs off the main thread.
 #[tauri::command]
-pub async fn start_run(
+pub async fn enqueue_run(
+    app: AppHandle,
     state: State<'_, AppState>,
     request: RunRequest,
     dry_run: bool,
-    on_event: Channel<RunEvent>,
-) -> Result<RunSummary> {
-    if state.running.swap(true, Ordering::SeqCst) {
-        return Err(Error::AlreadyRunning);
-    }
-    let running = Arc::clone(&state.running);
+) -> Result<u64> {
     let catalog = Arc::clone(&state.catalog);
     let platform = state.platform();
     let distro = state.wsl_distro();
@@ -229,27 +226,42 @@ pub async fn start_run(
     let debloat_catalog = Arc::clone(&state.debloat);
     let tweak_state = Arc::clone(&state.tweak_state);
     let post_catalog = Arc::clone(&state.postinstall);
-    let result = blocking(move || {
+    let tasks = blocking(move || {
         let context = SystemContext {
             tweaks: &tweak_catalog,
             debloat: &debloat_catalog,
             state: &tweak_state,
         };
-        let tasks = runner::plan_run(
+        runner::plan_run(
             &catalog,
             &context,
             &post_catalog,
             &platform,
             distro.as_ref(),
             &request,
-        )?;
-        Ok(runner::run(&tasks, dry_run, |event| {
-            let _ = on_event.send(event);
-        }))
+        )
     })
-    .await;
-    running.store(false, Ordering::SeqCst);
-    result?
+    .await??;
+    Ok(state.queue.add(tasks, dry_run, queue_emitter(app)))
+}
+
+/// Takes a task that hasn't started out of the queue (with what needs it). `false` if it already started.
+#[tauri::command]
+pub fn cancel_queued(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    batch: u64,
+    task_id: String,
+) -> bool {
+    state.queue.cancel(batch, &task_id, &queue_emitter(app))
+}
+
+fn queue_emitter(app: AppHandle) -> queue::Emit {
+    Arc::new(move |event: QueueEvent| {
+        if let Err(error) = app.emit("queue", event) {
+            log::warn!("couldn't send a queue event: {error}");
+        }
+    })
 }
 
 /// Post-install tasks for this system plus what's already set up (Git identity, SSH keys, extensions).
@@ -329,7 +341,7 @@ pub async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>> {
 /// Installs the newer In8 and restarts. Refused while a run is going on.
 #[tauri::command]
 pub async fn install_update(app: AppHandle, state: State<'_, AppState>) -> Result<()> {
-    if state.running.load(Ordering::SeqCst) {
+    if state.queue.is_busy() {
         return Err(Error::AlreadyRunning);
     }
     update::install(&app).await
@@ -348,7 +360,7 @@ pub async fn restart_as_admin(
     state: State<'_, AppState>,
     selection: RunRequest,
 ) -> Result<bool> {
-    if state.running.load(Ordering::SeqCst) {
+    if state.queue.is_busy() {
         return Err(Error::AlreadyRunning);
     }
     let path = state.pending_selection.clone();
@@ -515,6 +527,7 @@ fn installed_app_ids(catalog: &Catalog, platform: &PlatformInfo) -> Result<Vec<S
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::runner::RunEvent;
 
     /// Talks to the real package managers. Run with `cargo test -- --ignored --nocapture`.
     #[test]
@@ -556,8 +569,8 @@ mod tests {
         };
         let tasks = runner::plan(&catalog, &platform, distro.as_ref(), &request).unwrap();
         runner::run(&tasks, true, |event| {
-            if let RunEvent::TaskStarted { label, command, .. } = event {
-                println!("PLAN {label}: {command}");
+            if let RunEvent::TaskStarted { task_id, command } = event {
+                println!("PLAN {task_id}: {command}");
             }
         });
     }

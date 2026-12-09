@@ -31,6 +31,7 @@ export const ptBR: Strings = {
     failed: "Falhou",
     skipped: "Pulado",
     simulated: "Simulado",
+    cancelled: "Tirado da fila",
   },
   sources: {
     aptInWsl: "apt no WSL",
@@ -55,6 +56,7 @@ export const ptBR: Strings = {
     debloat: "Debloat",
     tweaks: "Ajustes",
     postinstall: "Pós-instalação",
+    queue: "Fila",
     settings: "Configurações",
   },
   apps: {
@@ -309,26 +311,39 @@ export const ptBR: Strings = {
     dryRunHint: "Mostra os comandos exatos sem mudar nada.",
     start: "Executar",
     simulate: "Simular",
-    running: "Executando…",
-    runAgain: "Executar de novo",
-    summary: (succeeded: number, failed: number) =>
-      failed === 0
-        ? `Todas as ${succeeded} tarefas foram concluídas.`
-        : `${succeeded} concluídas, ${failed} com falha.`,
-    showLog: "Mostrar saída",
-    hideLog: "Ocultar saída",
-    noOutput: "Sem saída.",
+    addToQueue: "Adicionar à fila",
+    addSimulation: "Adicionar simulação à fila",
+    queueBusy: "Já tem algo rodando; isto entra no fim da fila.",
     needsAdmin:
       "Alguns ajustes precisam de direitos de administrador. Reinicie o In8 como administrador para aplicá-los; sua seleção vai junto.",
     restartAsAdmin: "Reiniciar como administrador",
     adminDeclined: "O pedido de administrador foi recusado.",
     confirmAdvanced: (names: string[]) =>
       `Entendo que remover ${names.join(", ")} pode quebrar algo que eu uso.`,
-    signOut: "Algumas mudanças aparecem por completo depois que você sair da conta do Windows ou reiniciar.",
     groups: { debloat: "Remover", apps: "Instalar", tweaks: "Ajustes", postinstall: "Pós-instalação" },
     revertLabel: (name: string) => `Reverter: ${name}`,
     setupFlatpak: "Instalar o Flatpak e adicionar o Flathub",
     repairWinget: "Reparar o winget",
     askPassword: "Alguns itens são instalados pela sua distro, então o In8 pede sua senha uma vez quando eles começarem.",
+  },
+  queue: {
+    title: "Fila",
+    empty: "Nada na fila. Escolha apps, ajustes ou outra coisa, depois revise e execute.",
+    batch: (n: number) => `Execução ${n}`,
+    simulation: "Simulação",
+    waiting: "Aguardando",
+    running: "Executando",
+    summary: (succeeded: number, failed: number) =>
+      failed === 0
+        ? `Todas as ${succeeded} tarefas foram concluídas.`
+        : `${succeeded} concluídas, ${failed} com falha.`,
+    remove: "Remover",
+    removeHint: "Tirar isto da fila",
+    clearFinished: "Limpar concluídas",
+    showLog: "Mostrar saída",
+    hideLog: "Ocultar saída",
+    noOutput: "Sem saída.",
+    signOut: "Algumas mudanças aparecem por completo depois que você sair da conta do Windows ou reiniciar.",
+    working: (count: number) => (count === 1 ? "1 tarefa restante" : `${count} tarefas restantes`),
   },
 };

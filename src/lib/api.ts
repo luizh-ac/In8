@@ -1,5 +1,6 @@
 // Single entry point for calls into the Rust backend.
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AdminStatus,
   CatalogApp,
@@ -12,9 +13,8 @@ import type {
   PlatformInfo,
   PostInstallInfo,
   ProfileEntry,
-  RunEvent,
   RunRequest,
-  RunSummary,
+  QueueEvent,
   WslConfig,
   WslStatus,
 } from "./types";
@@ -138,12 +138,16 @@ export function takePendingSelection(): Promise<RunRequest | null> {
   return invoke<RunRequest | null>("take_pending_selection");
 }
 
-export function startRun(
-  request: RunRequest,
-  dryRun: boolean,
-  onEvent: (event: RunEvent) => void,
-): Promise<RunSummary> {
-  const channel = new Channel<RunEvent>();
-  channel.onmessage = onEvent;
-  return invoke<RunSummary>("start_run", { request, dryRun, onEvent: channel });
+/** Plans a run and adds it to the end of the queue. Resolves to the batch number. */
+export function enqueueRun(request: RunRequest, dryRun: boolean): Promise<number> {
+  return invoke<number>("enqueue_run", { request, dryRun });
+}
+
+/** Takes a task that hasn't started out of the queue. False if it already started. */
+export function cancelQueued(batch: number, taskId: string): Promise<boolean> {
+  return invoke<boolean>("cancel_queued", { batch, taskId });
+}
+
+export function onQueueEvent(handler: (event: QueueEvent) => void): Promise<UnlistenFn> {
+  return listen<QueueEvent>("queue", (event) => handler(event.payload));
 }

@@ -55,7 +55,7 @@ export const tweakCategoryOrder: TweakCategory[] = ["appearance", "explorer", "t
 
 export const tweakCategoryLabels: Record<TweakCategory, string> = section("tweakCategories");
 
-export const taskStatusLabels: Record<TaskStatus | "pending" | "running", string> = section("taskStatus");
+export const taskStatusLabels: Record<TaskStatus | "pending" | "running" | "cancelled", string> = section("taskStatus");
 
 /** Where the app comes from, e.g. "winget", "Microsoft Store", "GitHub", "Flathub", "apt in WSL". */
 export function sourceLabel(app: CatalogApp, target: Target = "host"): string | null {

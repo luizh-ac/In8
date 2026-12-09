@@ -9,6 +9,7 @@ mod platform;
 mod pm;
 mod postinstall;
 mod profiles;
+mod queue;
 mod resolve;
 mod root;
 mod runner;
@@ -17,7 +18,6 @@ mod tweaks;
 mod update;
 mod wsl;
 
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
 
 use tauri::Manager;
@@ -89,7 +89,7 @@ pub fn run() {
             app.manage(commands::AppState {
                 catalog: Arc::clone(&catalog),
                 platform: RwLock::new(Arc::new(platform)),
-                running: Arc::new(AtomicBool::new(false)),
+                queue: Arc::new(queue::Queue::new()),
                 wsl: RwLock::new(None),
                 profiles: Arc::new(commands::ProfileState {
                     catalog,
@@ -121,7 +121,8 @@ pub fn run() {
             commands::get_wslconfig,
             commands::preview_wslconfig,
             commands::save_wslconfig,
-            commands::start_run,
+            commands::enqueue_run,
+            commands::cancel_queued,
             commands::get_profiles,
             commands::save_profile,
             commands::delete_profile,

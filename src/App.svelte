@@ -3,6 +3,7 @@
   import AppsView from "./lib/views/AppsView.svelte";
   import DebloatView from "./lib/views/DebloatView.svelte";
   import PostInstallView from "./lib/views/PostInstallView.svelte";
+  import QueueView from "./lib/views/QueueView.svelte";
   import ProfilesView from "./lib/views/ProfilesView.svelte";
   import RunView from "./lib/views/RunView.svelte";
   import SettingsView from "./lib/views/SettingsView.svelte";
@@ -51,6 +52,8 @@
         <DebloatView />
       {:else if store.view === "postinstall"}
         <PostInstallView />
+      {:else if store.view === "queue"}
+        <QueueView />
       {:else if store.view === "settings"}
         <SettingsView />
       {:else if store.view === "run"}

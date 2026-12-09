@@ -22,7 +22,7 @@ pub enum Error {
     Update(String),
     #[error("File dialog: {0}")]
     Dialog(String),
-    #[error("Another run is already in progress")]
+    #[error("Wait for the queue to finish first")]
     AlreadyRunning,
     #[error("Background task failed: {0}")]
     Join(String),

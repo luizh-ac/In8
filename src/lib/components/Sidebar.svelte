@@ -11,6 +11,7 @@
         ["debloat", text.nav.debloat],
         ["tweaks", text.nav.tweaks],
         ["postinstall", text.nav.postinstall],
+        ["queue", text.nav.queue],
         ["settings", text.nav.settings],
       ] as [View, string][]
     ).filter(([view]) => (view !== "wsl" && view !== "debloat") || store.platform?.os === "windows"),
@@ -39,7 +40,16 @@
         aria-current={active ? "page" : undefined}
         onclick={() => (store.view = view)}
       >
-        {label}
+        <span class="flex w-full items-center gap-2">
+          {label}
+          {#if view === "queue" && store.busy}
+            <span
+              class="size-3 shrink-0 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"
+              aria-hidden="true"
+            ></span>
+            <span class="ml-auto text-xs text-zinc-500">{text.queue.working(store.tasksLeft)}</span>
+          {/if}
+        </span>
       </button>
     {/each}
   </nav>
@@ -53,7 +63,7 @@
         {/if}
         <button
           type="button"
-          disabled={store.installingUpdate || store.running}
+          disabled={store.installingUpdate || store.busy}
           onclick={() => store.installUpdate()}
           class="mt-2 w-full rounded-md bg-indigo-600 px-2 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
         >

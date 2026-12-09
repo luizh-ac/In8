@@ -1,7 +1,7 @@
 //! Builds the task queue and runs it, streaming output. Every install goes through here,
 //! and every run can be a dry run (commands shown, nothing executed).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::sync::{Arc, mpsc};
 use std::thread;
@@ -54,17 +54,11 @@ pub enum TaskStatus {
     Simulated,
 }
 
-/// Mirrored in `src/lib/types.ts` (`RunEvent`).
-#[derive(Debug, Clone, Serialize)]
-#[serde(
-    tag = "event",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
+/// Progress of one task. The queue tags it with the batch and sends it on as a `QueueEvent`.
+#[derive(Debug, Clone)]
 pub enum RunEvent {
     TaskStarted {
         task_id: String,
-        label: String,
         command: String,
     },
     Output {
@@ -76,13 +70,10 @@ pub enum RunEvent {
         status: TaskStatus,
         exit_code: Option<i32>,
     },
-    Done {
-        succeeded: usize,
-        failed: usize,
-    },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg(test)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunSummary {
     pub succeeded: usize,
     pub failed: usize,
@@ -494,7 +485,8 @@ fn plan_wsl(
     Ok(tasks)
 }
 
-/// Root on native Linux: the pkexec helper starts on the first task that needs it and lasts the run.
+/// Root on native Linux: the pkexec helper starts on the first task that needs it and lasts until
+/// the queue empties.
 enum RootState {
     NotStarted,
     Running(RootSession),
@@ -502,27 +494,53 @@ enum RootState {
     Failed(String),
 }
 
-pub fn run(tasks: &[Task], dry_run: bool, mut emit: impl FnMut(RunEvent)) -> RunSummary {
-    let (mut succeeded, mut failed) = (0, 0);
-    let mut root = RootState::NotStarted;
-    // Tasks that didn't finish, so the ones that need them are skipped.
-    let mut not_done: HashSet<&str> = HashSet::new();
-    for task in tasks {
+/// Runs tasks one at a time, keeping what later tasks depend on: the root session and which tasks
+/// didn't finish (so the ones that need them are skipped).
+pub struct Executor {
+    root: RootState,
+    /// Labels of the tasks of the current batch that didn't finish, by task ID.
+    not_done: HashMap<String, String>,
+    batch: Option<u64>,
+}
+
+impl Default for Executor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Executor {
+    pub fn new() -> Self {
+        Self {
+            root: RootState::NotStarted,
+            not_done: HashMap::new(),
+            batch: None,
+        }
+    }
+
+    /// Task IDs are only unique within a batch: moving to another batch forgets the failures.
+    pub fn select_batch(&mut self, batch: u64) {
+        if self.batch != Some(batch) {
+            self.batch = Some(batch);
+            self.not_done.clear();
+        }
+    }
+
+    /// Runs one task, from `TaskStarted` to `TaskFinished`.
+    pub fn run_task(
+        &mut self,
+        task: &Task,
+        dry_run: bool,
+        emit: &mut impl FnMut(RunEvent),
+    ) -> TaskStatus {
         emit(RunEvent::TaskStarted {
             task_id: task.id.clone(),
-            label: task.label.clone(),
             command: task.action.display(),
         });
         let blocked_by = task
             .needs
             .as_deref()
-            .filter(|needed| not_done.contains(needed))
-            .map(|needed| {
-                tasks
-                    .iter()
-                    .find(|t| t.id == needed)
-                    .map_or(needed, |t| t.label.as_str())
-            });
+            .and_then(|needed| self.not_done.get(needed));
         let (status, exit_code) = if let Some(label) = blocked_by {
             emit(RunEvent::Output {
                 task_id: task.id.clone(),
@@ -532,23 +550,38 @@ pub fn run(tasks: &[Task], dry_run: bool, mut emit: impl FnMut(RunEvent)) -> Run
         } else if dry_run {
             (TaskStatus::Simulated, None)
         } else {
-            execute(task, &mut root, &mut emit)
+            execute(task, &mut self.root, emit)
         };
-        if matches!(status, TaskStatus::Failed | TaskStatus::Skipped) {
-            not_done.insert(task.id.as_str());
-        }
-        if matches!(status, TaskStatus::Failed | TaskStatus::Skipped) {
-            failed += 1;
-        } else {
-            succeeded += 1;
+        if status.is_failure() {
+            self.not_done.insert(task.id.clone(), task.label.clone());
         }
         emit(RunEvent::TaskFinished {
             task_id: task.id.clone(),
             status,
             exit_code,
         });
+        status
     }
-    emit(RunEvent::Done { succeeded, failed });
+}
+
+impl TaskStatus {
+    pub fn is_failure(self) -> bool {
+        matches!(self, TaskStatus::Failed | TaskStatus::Skipped)
+    }
+}
+
+/// Runs a whole list of tasks as one batch (the queue runs them one at a time instead).
+#[cfg(test)]
+pub fn run(tasks: &[Task], dry_run: bool, mut emit: impl FnMut(RunEvent)) -> RunSummary {
+    let (mut succeeded, mut failed) = (0, 0);
+    let mut executor = Executor::new();
+    for task in tasks {
+        if executor.run_task(task, dry_run, &mut emit).is_failure() {
+            failed += 1;
+        } else {
+            succeeded += 1;
+        }
+    }
     RunSummary { succeeded, failed }
 }
 
